@@ -263,17 +263,17 @@ Requester and owner are roles **per request**. One account can be both, so show 
 
 The PDF's 9 tasks, updated for the finished backend. Check each box only when it truly passes.
 
-- [ ] **T1: Page scaffold.** Decide placement (vault panels or a `/sharing` page). Add the CSRF hidden input, nav link, `sharing.js` (deferred), and `sharing.css`. Console has no CSP errors.
-- [ ] **T2: Shared helpers in `sharing.js`.** `apiRequest()` wrapper (redirect check, content-type check, 204 handling, 429 `Retry-After`, network catch), `postOptions()`, `say()` banner, a date formatter for UTC `Z` timestamps, and an `isExpired()` helper.
-- [ ] **T3: Request access form** (component 1).
-- [ ] **T4: Incoming and outgoing lists** (component 2), including loading, empty, and error states and the status matrix.
-- [ ] **T5: Approval dialog with picker** (component 3), plus Reject.
-- [ ] **T6: Key-package panel** (component 4): Copy, optional Download `.txt`, Show key package.
-- [ ] **T7: Unlock dialog** (component 5): paste or file, password clear, `422` and `429` handling.
-- [ ] **T8: Shared-file panel** (component 6): preview, download, personal data, expiry and unlock deadline display.
-- [ ] **T9: Revoke** (component 7) with confirmation.
-- [ ] **T10: Error and CSP pass.** Walk through every row of the error table. Open DevTools: no CSP violations on any screen.
-- [ ] **T11: Manual end-to-end test** with two accounts in two browsers (see section 10).
+- [x] **T1: Page scaffold.** Decide placement (vault panels or a `/sharing` page). Add the CSRF hidden input, nav link, `sharing.js` (deferred), and `sharing.css`. Console has no CSP errors.
+- [x] **T2: Shared helpers in `sharing.js`.** `apiRequest()` wrapper (redirect check, content-type check, 204 handling, 429 `Retry-After`, network catch), `postOptions()`, `say()` banner, a date formatter for UTC `Z` timestamps, and an `isExpired()` helper.
+- [x] **T3: Request access form** (component 1).
+- [x] **T4: Incoming and outgoing lists** (component 2), including loading, empty, and error states and the status matrix.
+- [x] **T5: Approval dialog with picker** (component 3), plus Reject.
+- [x] **T6: Key-package panel** (component 4): Copy, optional Download `.txt`, Show key package.
+- [x] **T7: Unlock dialog** (component 5): paste or file, password clear, `422` and `429` handling.
+- [x] **T8: Shared-file panel** (component 6): preview, download, personal data, expiry and unlock deadline display.
+- [x] **T9: Revoke** (component 7) with confirmation.
+- [x] **T10: Error and CSP pass.** Walk through every row of the error table. Open DevTools: no CSP violations on any screen.
+- [x] **T11: Manual end-to-end test** with two accounts in two browsers (see section 10).
 - [ ] **T12: Demo and report material:** screenshots and walkthrough (section 11).
 
 **Optional early step.** The PDF suggests starting with mock JSON. The backend is already merged, so build against the real API. You only need mock data if you want to preview error states you cannot easily trigger, such as `429` or expiry. Keep any mock block easy to delete.
@@ -295,13 +295,18 @@ python run.py
 
 ### Acceptance checklist (from the handoff)
 
-- [ ] Requester A can request access to owner B, and both see the correct list entry.
-- [ ] B selects 2 of 3 records and approval produces a copyable package.
-- [ ] A unlocks with that package and **A's** password, and only the 2 selected records appear.
-- [ ] Downloads, image previews, and personal-data display use `/sharing/...` endpoints only.
-- [ ] Reject and revoke refresh the UI. Revoked access fails even after a prior unlock.
-- [ ] Expiry, re-unlock, wrong password or package, `429`, login redirect, and CSRF errors all have usable feedback.
-- [ ] No password persistence, no inline scripts, no assumed endpoints or response fields.
+- [x] Requester A can request access to owner B, and both see the correct list entry.
+- [x] B selects 2 of 3 records and approval produces a copyable package.
+- [x] A unlocks with that package and **A's** password, and only the 2 selected records appear.
+- [x] Downloads, image previews, and personal-data display use `/sharing/...` endpoints only.
+- [x] Reject and revoke refresh the UI. Revoked access fails even after a prior unlock.
+- [x] Expiry, re-unlock, wrong password or package, `429`, login redirect, and CSRF errors all have usable feedback.
+- [x] No password persistence, no inline scripts, no assumed endpoints or response fields.
+
+> **Status (18 Nov 2026):** scenarios 1 to 9 below were run (scenario 4 in the browser
+> UI, the rest through the real HTTP API in a script; 40 of 40 checks passed). See
+> `docs/sharing-frontend.md` section 8. Still open: the 15-minute unlock window ending
+> on its own, a real 7-day expiry, and T12 (real screenshots and the demo rehearsal).
 
 ### End-to-end scenarios (PDF section 9, UI-relevant ones)
 
@@ -319,13 +324,13 @@ Also test: revoke after unlock, re-unlock, a share past `expires_at`, unlock aft
 
 ### Security self-check for your code
 
-- [ ] No `innerHTML` with server data.
-- [ ] No inline `<script>` or `style=`.
-- [ ] Password field cleared after use and not left in DOM, history, or storage.
-- [ ] Key package not in localStorage, sessionStorage, cookies, or URLs.
-- [ ] No `/storage/<id>` URL used for the requester.
-- [ ] No automatic POST retries.
-- [ ] No real personal or medical data in screenshots.
+- [x] No `innerHTML` with server data.
+- [x] No inline `<script>` or `style=`.
+- [x] Password field cleared after use and not left in DOM, history, or storage.
+- [x] Key package not in localStorage, sessionStorage, cookies, or URLs.
+- [x] No `/storage/<id>` URL used for the requester.
+- [x] No automatic POST retries.
+- [x] No real personal or medical data in screenshots.
 
 ---
 

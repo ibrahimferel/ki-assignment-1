@@ -41,6 +41,7 @@
   let incoming = [];
   let outgoing = [];
   let loadCounter = 0;
+  let requestsLoaded = false;   // true once the list has loaded at least once
   // What the last successful unlock returned, per request id:
   // {files, unlockedUntil, expiresAt}. The server has no endpoint that lists
   // a share's files, so this is the only copy. It lives in memory only and is
@@ -51,6 +52,26 @@
   let sharedTimer = null;
   const unlockLockedUntil = new Map(); // request id -> timestamp (429 lock)
   let unlockLockTimer = null;
+  let lastOpener = null;        // which button opened the open dialog, to give focus back
+
+  // After the last dialog closes, put keyboard focus back on the button that
+  // opened it. The row is redrawn in between, so the button is found again by
+  // its card and position instead of by element.
+  function restoreFocus() {
+    if (!lastOpener || document.querySelector('dialog[open]')) return;
+    const opener = lastOpener;
+    lastOpener = null;
+    let target = null;
+    if (opener.id) {
+      target = $(opener.id);
+    } else {
+      const card = document.querySelector(`[data-card="${opener.card}"]`);
+      const buttons = card ? card.querySelectorAll('.request-actions button') : [];
+      target = buttons[opener.index] || buttons[0] || null;
+    }
+    if (!target) target = document.querySelector('.tab[aria-selected="true"]');
+    if (target) target.focus();
+  }
 
   // ---------------------------------------------------------------- helpers
   function csrfToken() {
@@ -230,6 +251,7 @@
   function renderEntry(entry, role) {
     const info = describeEntry(entry, role);
     const item = el('li', `request-item request-${statusLabel(entry)}`);
+    item.dataset.card = `${role}:${entry.id}`;
     const body = el('div', 'request-body');
     const title = el('p', 'request-title');
     title.append(info.before, el('strong', '', entry.username), info.after);
@@ -262,6 +284,9 @@
     }
     const footer = el('div', 'request-footer');
     footer.append(el('p', 'request-dates', describeDates(entry)), actions);
+    actions.querySelectorAll('button').forEach((button, index) => {
+      button.addEventListener('click', () => { lastOpener = { card: item.dataset.card, index }; });
+    });
     item.append(body, footer);
     return item;
   }
@@ -376,6 +401,7 @@
       if (ticket !== loadCounter) return; // a newer load replaced this one
       incoming = Array.isArray(data.incoming) ? data.incoming : [];
       outgoing = Array.isArray(data.outgoing) ? data.outgoing : [];
+      requestsLoaded = true;
       pruneUnlocks();
       renderRequests();
       chooseInitialTab();
@@ -437,6 +463,7 @@
   });
 
   $('request-open').addEventListener('click', () => {
+    lastOpener = { id: 'request-open' };
     requestStatus.textContent = '';
     requestDialog.showModal();
   });
@@ -792,7 +819,8 @@
     unlocked.forEach((state, id) => {
       const entry = outgoing.find((candidate) => candidate.id === id);
       let reason = '';
-      if (!entry || !isActive(entry)) {
+      // Until the list has loaded, only the clock can end an unlock.
+      if (requestsLoaded && (!entry || !isActive(entry))) {
         reason = 'Access to those files has ended. The share was revoked or has expired.';
       } else if (state.unlockedUntil !== null && state.unlockedUntil <= now) {
         reason = 'The 15-minute unlock window ended. Unlock again with the key package and your password to keep viewing.';
@@ -914,6 +942,10 @@
   sharedDialog.addEventListener('close', () => {
     sharedOpen = null;
     sharedFiles.replaceChildren();
+  });
+
+  [requestDialog, approveDialog, packageDialog, unlockDialog, revokeDialog, sharedDialog].forEach((dialog) => {
+    dialog.addEventListener('close', restoreFocus);
   });
 
   // -------------------------------------------------------------------- start
