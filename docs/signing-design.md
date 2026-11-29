@@ -1,9 +1,10 @@
 # Signing design (Assignment 3: digital signature)
 
-Status: **initial version, written in M1-CP1**. Nothing described here is
-implemented yet. The two new tables of section 5 are built in M1-CP2. The
-decisions K1 to K14 are the team's proposals; they are confirmed at the
-kickoff and this file is updated when that happens.
+Status: **initial version (M1-CP1), updated in M1-CP2**. The two new tables
+of section 5 (Contract 2) are implemented in `app/models.py`; everything
+else described here is still a plan. The decisions K1 to K14 are the team's
+proposals; they are confirmed at the kickoff and this file is updated when
+that happens.
 
 Author: Member 1 (Backend and Database). Read by: Members 2, 3 and 4.
 
@@ -118,6 +119,19 @@ certificate_info(certificate_der)
 
 Constraint: CHECK `source_file_id` is not equal to `signed_file_id`. Both
 tables are added to `EXPECTED_TABLES` in `app/database.py`.
+
+#### As implemented (M1-CP2)
+
+Choices that the contract leaves open, made in `app/models.py`:
+
+| Topic | Choice |
+| --- | --- |
+| Constraint names | `fk_signing_key_user_id`, `uq_signing_key_key_sha256`, `fk_pdf_signature_signed_file_id`, `fk_pdf_signature_source_file_id`, `fk_pdf_signature_signer_id`, `uq_pdf_signature_signed_file_id`, `ck_pdf_signature_distinct_files` |
+| Indexes | `ix_pdf_signature_source_file_id` and `ix_pdf_signature_signer_id`. No index for `signed_file_id`: its unique constraint already serves lookups. |
+| `signed_at` | NOT NULL, **no default**. The signing service sets it, to the same time that goes into the signature. |
+| CHECK with a NULL source | `source_file_id != signed_file_id` is NULL when the source is NULL, and SQLite accepts that, so a signature without a source row is allowed. |
+| Relationships | `User.signing_key` (one), `User.signatures`, `StoredFile.signature` (one), `StoredFile.derived_signatures`, `SigningKey.user`, `PdfSignature.signed_file`, `.source_file`, `.signer`. `StoredFile` names its foreign key explicitly because `pdf_signature` has two foreign keys to it. |
+| Cascades | All new relationships use `passive_deletes=True`, like the existing ones: the database does the cascade. The ciphertext files of a deleted record are still removed by `delete_record`, not by the cascade. Cascade and SET NULL behaviour is tested in Task 5. |
 
 ### Contract 3: PDF layer (provided by Member 3)
 
