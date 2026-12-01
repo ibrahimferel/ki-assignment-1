@@ -156,6 +156,10 @@ def test_the_route_table_is_exactly_the_documented_one(site):
         ("/sharing/requests/<int:request_id>/files/<int:file_id>/download", ("GET",)),
         ("/sharing/requests/<int:request_id>/files/<int:file_id>/view", ("GET",)),
         ("/sharing/requests/<int:request_id>/files/<int:file_id>/personal", ("GET",)),
+        ("/signing/documents", ("GET",)),
+        ("/signing/documents/<int:file_id>/sign", ("POST",)),
+        ("/signing/documents/<int:file_id>/verify", ("GET",)),
+        ("/signing/verify", ("POST",)),
     }
 
 
