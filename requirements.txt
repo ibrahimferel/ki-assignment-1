@@ -13,5 +13,9 @@ Flask-WTF==1.2.2
 cryptography==41.0.3
 pycryptodome==3.23.0
 
+# PDF read/write for signing (Member 3, K11). 6.21.x is the last line that
+# supports Python 3.9 (7.x needs >=3.10); checked on 3.9.25 and 3.12.3.
+pypdf==6.21.4
+
 # Testing
 pytest==8.4.2
