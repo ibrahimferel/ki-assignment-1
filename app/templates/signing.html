@@ -4,7 +4,9 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/storage.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/storage-refinements.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/signing.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
 <script src="{{ url_for('static', filename='js/signing.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="vault-frame" id="signing" data-documents-url="{{ url_for('signing.list_documents') }}" data-verify-url="{{ url_for('signing.verify_upload') }}" data-storage-url="{{ url_for('storage.index') }}" data-login-url="{{ url_for('auth.login') }}" data-username="{{ current_user.username }}" data-max-file="{{ config.MAX_CONTENT_LENGTH }}">

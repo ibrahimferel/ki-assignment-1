@@ -3,7 +3,9 @@
 {% block head %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/storage.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/storage-refinements.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
 <script src="{{ url_for('static', filename='js/storage.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
 {% endblock %}
 {% block content %}
 <div class="vault-frame" id="vault" data-index-url="{{ url_for('storage.index') }}" data-upload-url="{{ url_for('storage.upload') }}" data-personal-url="{{ url_for('storage.create_personal') }}" data-max-request="{{ config.MAX_CONTENT_LENGTH }}">

@@ -9,6 +9,8 @@ the page follows the content security policy.
 import re
 from pathlib import Path
 
+import pytest
+
 from sharing_fixtures import TOKEN_PATTERN
 
 STATIC = Path(__file__).resolve().parent.parent / "app" / "static"
@@ -77,9 +79,22 @@ def test_every_signed_in_page_has_the_same_navigation(web_trio, web, login_as):
         assert nav.count('aria-current') == 1
 
 
-def test_signing_js_builds_no_html_and_stores_nothing():
-    source = (STATIC / "js" / "signing.js").read_text(encoding="utf-8")
+def test_every_signed_in_page_loads_the_motion_layer(web_trio, web, login_as):
+    for path in ("/", "/sharing", "/signing"):
+        html = signed_in_page(web, web_trio.a, login_as, path)
+        assert "/static/css/motion.css" in html, path
+        assert "/static/js/motion.js" in html, path
+
+
+def test_motion_css_respects_reduced_motion():
+    css = (STATIC / "css" / "motion.css").read_text(encoding="utf-8")
+    assert "@media (prefers-reduced-motion: reduce)" in css
+
+
+@pytest.mark.parametrize("script", ["signing.js", "motion.js"])
+def test_page_scripts_build_no_html_and_store_nothing(script):
+    source = (STATIC / "js" / script).read_text(encoding="utf-8")
     for forbidden in ("innerHTML", "outerHTML", "insertAdjacentHTML",
                       "localStorage", "sessionStorage", "document.cookie",
-                      "eval("):
+                      "eval(", "setAttribute('style'"):
         assert forbidden not in source

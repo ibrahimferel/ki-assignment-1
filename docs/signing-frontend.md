@@ -55,6 +55,37 @@ pattern: arrow keys switch between them.
 - **Sign dialog:** lock icon, the document as a file chip, explanation, a
   highlighted first-key note, password field, status, errors.
 
+### Shared header and motion layer
+
+- **Shared header:** `templates/_app_header.html` is the header for the vault,
+  sharing and signatures pages. It always shows "Your vault · Sharing ·
+  Signatures" and marks the current page from `request.endpoint`.
+- **`css/motion.css`:** movement and light on top of the existing styles, on
+  all three pages:
+  - a slow drifting glow behind the page;
+  - the logo line draws itself;
+  - nav links get a sliding underline;
+  - panels, cards and list rows rise in with a short stagger;
+  - hover lift and a pointer-following light on cards;
+  - a shine sweep on primary buttons;
+  - dialogs scale in over a blurred backdrop;
+  - error messages shake.
+
+  On the signatures page:
+  - the drop-zone icon floats, and pulses while a file is dragged over it;
+  - a sweep runs over the zone while a file is being checked;
+  - the result arrives in order: verdict and icon pop, then the three check
+    cards one by one, then signer and time.
+- **`js/motion.js`:**
+  - panels below the first screen fade up when scrolled to
+    (IntersectionObserver);
+  - cards get a light that follows the mouse.
+
+  It sets positions through the CSSOM (`style.setProperty`), which the
+  content security policy allows, and never writes inline style attributes.
+- **Reduced motion:** with `prefers-reduced-motion`, all of it is switched off:
+  animations and transitions end at once, and the script does nothing.
+
 ## 3. API used
 
 | Call | Used for |
