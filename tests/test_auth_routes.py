@@ -206,9 +206,14 @@ def test_pages_never_load_anything_from_outside(browser):
         assert "http://" not in html and "https://" not in html
         scripts = re.findall(r"<script\b[^>]*>.*?</script>", html, re.I | re.S)
         allowed = {
-            "/": ['<script src="/static/js/landing.js" defer></script>'],
-            "/auth/register": ['<script src="/static/js/register.js" defer></script>'],
-            "/auth/login": ['<script src="/static/js/login.js" defer></script>'],
+            # theme.js (light/dark switch) runs before the first paint, so
+            # it is not deferred.
+            "/": ['<script src="/static/js/theme.js"></script>',
+                  '<script src="/static/js/landing.js" defer></script>'],
+            "/auth/register": ['<script src="/static/js/theme.js"></script>',
+                               '<script src="/static/js/register.js" defer></script>'],
+            "/auth/login": ['<script src="/static/js/theme.js"></script>',
+                            '<script src="/static/js/login.js" defer></script>'],
         }
         assert scripts == allowed[url]
 

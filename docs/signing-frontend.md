@@ -108,8 +108,14 @@ pattern: arrow keys switch between them.
   - The choice is a display preference stored in `localStorage` (no record
     data).
   - Colours fade between themes, except on first load.
-- The login, register and landing pages have their own stylesheets and are
-  still dark only.
+- **Login, register and landing** use the same palette and toggle
+  (`templates/_theme_toggle.html`). Their photo areas (the landing hero and
+  the image beside the forms) keep the dark colour set in light mode, because
+  their text sits on a darkened photo. In light mode the hero is a dark
+  banner with rounded bottom corners above the light page. The teal promo
+  card on the landing page looks the same in both themes.
+- `tests/test_auth_routes.py` pins the scripts each public page may load;
+  `theme.js` was added there (tell Member 1).
 
 ## 3. API used
 

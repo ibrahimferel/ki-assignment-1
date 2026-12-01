@@ -98,15 +98,38 @@ def test_every_signed_in_page_has_the_theme_switch(web_trio, web, login_as):
         assert 'id="theme-toggle"' in html, path
 
 
+@pytest.mark.parametrize("path", ["/", "/auth/login", "/auth/register"])
+def test_public_pages_have_the_theme_switch(web, path):
+    html = web.test_client().get(path).get_data(as_text=True)
+    script = re.search(r'<script src="/static/js/theme\.js"([^>]*)>', html)
+    assert script and "defer" not in script.group(1), path
+    assert "/static/css/theme.css" in html, path
+    assert 'id="theme-toggle"' in html, path
+
+
+# Colours that stay the same in both themes: the dark overlays on the medical
+# photos, the inset light on teal buttons, the green "online" dot and the
+# fixed teal promo card on the landing page.
+FIXED_COLOURS = {
+    "#ffffff55", "#08151530", "#071211dd", "#071515aa", "#b3fff477", "#0f766e22",
+    "#122b29", "#174644", "#102322", "#101918", "#080c0d", "#142d2b", "#153533",
+    "#4ade80", "#4ade8099",
+}
+
+
 def test_page_styles_take_every_colour_from_the_theme():
     # Hard-coded colours would not change in light mode.
     hex_colour = re.compile(r"#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])")
     for name in ("storage.css", "storage-refinements.css", "sharing.css",
-                 "signing.css", "motion.css"):
+                 "signing.css", "motion.css", "register.css", "landing.css",
+                 "credits.css"):
         css = (STATIC / "css" / name).read_text(encoding="utf-8")
-        declarations = "".join(re.findall(r"\{[^{}]*\}", css))
-        leftovers = set(hex_colour.findall(declarations)) - {"#ffffff55"}
-        assert not leftovers, (name, leftovers)
+        leftovers = set()
+        for selector, body in re.findall(r"([^{}]*)(\{[^{}]*\})", css):
+            if ".option-accent" in selector:
+                continue  # the teal promo card is the same in both themes
+            leftovers |= set(hex_colour.findall(body))
+        assert not leftovers - FIXED_COLOURS, (name, leftovers - FIXED_COLOURS)
 
 
 def test_motion_css_respects_reduced_motion():

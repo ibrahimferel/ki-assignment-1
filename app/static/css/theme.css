@@ -9,8 +9,12 @@
    Coral is kept apart from the "invalid" red (--bad), which only ever
    appears together with a ✗ symbol and words. */
 
+/* The dark set also applies inside the photo areas of the public pages
+   (landing hero, the image beside the login and register forms): their text
+   sits on a darkened photo, so it stays light in both themes. */
 :root,
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root[data-theme="light"] :is(.hero, .auth-visual) {
   color-scheme: dark;
 
   --page: #191b1b;
@@ -73,8 +77,11 @@
   --backdrop: #000000bb;
   --glow-strength: .22;
 
-  /* Old names still used in a few rules. */
+  /* Older names still used in a few rules. */
   --teal: var(--accent);
+  --canvas: var(--page);
+  --card: var(--panel);
+  --deep: var(--accent-deep);
 }
 
 :root[data-theme="light"] {
@@ -141,6 +148,12 @@
   --glow-strength: .16;
 }
 
+/* In light mode the landing hero stays a dark photo banner down to its
+   edge (its bottom line of text needs the dark behind it). */
+:root[data-theme="light"] .hero { border-radius: 0 0 28px 28px; overflow: hidden; }
+/* Text that inherits its colour must take it from the dark set too. */
+:root[data-theme="light"] :is(.hero, .auth-visual) { color: var(--text); }
+
 /* Smooth switch between themes (not on first paint, see theme.js). */
 .theme-ready body,
 .theme-ready .vault-frame,
@@ -180,8 +193,21 @@
 .dropzone-link { color: var(--coral-text) !important; }
 
 /* --------------------------------------------------- theme toggle */
-.header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.vault-header .header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .vault-header .header-actions form { margin-left: 0; }
+.site-header .theme-toggle { flex: none; }
+.auth-header-actions { display: flex; align-items: center; gap: 18px; }
+@media (max-width: 767px) {
+  .site-header .theme-toggle { margin-left: auto; }
+  .site-header .mobile-menu { margin-left: 4px; }
+}
+
+/* Coral heading dots on the public pages too. */
+.hero h1 .heading-period,
+.auth-card h1 .accent,
+.solution h2 .accent,
+.section-intro h2 .accent,
+.faq h2 .accent { color: var(--coral); }
 .theme-toggle {
   position: relative;
   display: inline-grid;

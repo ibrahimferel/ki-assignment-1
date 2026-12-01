@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Register{% endblock %}
 {% block head %}
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/medical-images.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <script src="{{ url_for('static', filename='js/register.js') }}" defer></script>
 {% endblock %}
 {% block content %}
@@ -12,7 +14,7 @@
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h6l3-7 5 13 3-6h7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       <span>medvault<span class="brand-dot">.</span></span>
     </a>
-    <a class="back-link" href="{{ url_for('main.index') }}"><span aria-hidden="true">&#8592;</span> Back to home</a>
+    <div class="auth-header-actions"><a class="back-link" href="{{ url_for('main.index') }}"><span aria-hidden="true">&#8592;</span> Back to home</a>{% include "_theme_toggle.html" %}</div>
   </header>
   <div class="auth-layout">
     <aside class="auth-visual auth-visual-register" aria-label="About MedVault">
