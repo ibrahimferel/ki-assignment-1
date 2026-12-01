@@ -1,0 +1,40 @@
+﻿pyHanko 0.38.2 - pyhanko sign validate --pretty-print --trust sign-alice-cert.der appended.pdf
+2026-12-01 21:49:29,009 - cli - WARNING - The configured trust roots are being combined with the operating system's trust list. This fallback is deprecated and will be removed in a future release, when the behaviour of '--trust-replace' becomes the default.
+==========================
+Field 1: MedVaultSignature
+==========================
+
+
+Signer info
+-----------
+Certificate subject: "Common Name: sign-alice, Organization: MedVault"
+Certificate SHA1 fingerprint: 78e2d2876016d8c2f0519be003751ced06c6d064
+Certificate SHA256 fingerprint: bfd4baedc49edd394ed208eb2c784ecc91d90166f092c5746a5a94ba52a9cf10
+Trust anchor: "Common Name: sign-alice, Organization: MedVault"
+The signer's certificate is trusted.
+
+
+Integrity
+---------
+The signature is cryptographically sound.
+
+The digest algorithm used was 'sha256'.
+The signature mechanism used was 'rsassa_pkcs1v15'.
+
+
+Signing time
+------------
+Signing time as reported by signer: 2026-12-01T12:41:16+00:00
+
+
+Modifications
+-------------
+The signature does not cover the entire file.
+All modifications relate to signature maintenance, and they appear to be compatible with the current document modification policy.
+
+
+Bottom line
+-----------
+The signature is judged VALID.
+
+

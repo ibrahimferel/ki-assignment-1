@@ -687,7 +687,7 @@ def _signing_client(web):
 
 def test_the_inventory_lists_the_signing_routes(web):
     found = {(rule.rule, method) for rule, method in inventory(web)
-             if rule.rule.startswith("/signing")}
+             if rule.rule.startswith("/signing/")}
     assert found == SIGNING_RULES
 
 

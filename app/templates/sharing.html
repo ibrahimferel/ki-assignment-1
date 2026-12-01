@@ -8,11 +8,7 @@
 {% endblock %}
 {% block content %}
 <div class="vault-frame" id="sharing" data-requests-url="{{ url_for('sharing.list_requests') }}" data-records-url="{{ url_for('storage.index') }}" data-login-url="{{ url_for('auth.login') }}">
-  <header class="vault-header container">
-    <a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h6l3-7 5 13 3-6h7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>medvault<span class="accent">.</span></span></a>
-    <nav aria-label="Main"><a href="{{ url_for('main.index') }}">Your vault</a><a href="{{ url_for('main.sharing_page') }}" aria-current="page">Sharing</a></nav>
-    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout" type="submit">Log out <span aria-hidden="true">&#8599;</span></button></form>
-  </header>
+  {% include "_app_header.html" %}
 
   <div class="container vault-content sharing-content">
     <div class="sharing-head">

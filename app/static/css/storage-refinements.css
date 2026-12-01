@@ -32,3 +32,6 @@
 @media (max-width: 650px) {
   .records-pagination { flex-wrap: wrap; }
 }
+
+/* Shared header: the page you are on. */
+.vault-header nav a[aria-current="page"] { color: #2dd4bf; }
