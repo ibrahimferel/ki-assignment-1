@@ -86,6 +86,29 @@ def test_every_signed_in_page_loads_the_motion_layer(web_trio, web, login_as):
         assert "/static/js/motion.js" in html, path
 
 
+def test_every_signed_in_page_has_the_theme_switch(web_trio, web, login_as):
+    for path in ("/", "/sharing", "/signing"):
+        html = signed_in_page(web, web_trio.a, login_as, path)
+        # theme.js must run before the first paint, so it is not deferred
+        # and comes before the stylesheets.
+        script = re.search(r'<script src="/static/js/theme\.js"([^>]*)>', html)
+        assert script and "defer" not in script.group(1), path
+        assert html.index("/static/js/theme.js") < html.index("/static/css/storage.css"), path
+        assert "/static/css/theme.css" in html, path
+        assert 'id="theme-toggle"' in html, path
+
+
+def test_page_styles_take_every_colour_from_the_theme():
+    # Hard-coded colours would not change in light mode.
+    hex_colour = re.compile(r"#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z_-])")
+    for name in ("storage.css", "storage-refinements.css", "sharing.css",
+                 "signing.css", "motion.css"):
+        css = (STATIC / "css" / name).read_text(encoding="utf-8")
+        declarations = "".join(re.findall(r"\{[^{}]*\}", css))
+        leftovers = set(hex_colour.findall(declarations)) - {"#ffffff55"}
+        assert not leftovers, (name, leftovers)
+
+
 def test_motion_css_respects_reduced_motion():
     css = (STATIC / "css" / "motion.css").read_text(encoding="utf-8")
     assert "@media (prefers-reduced-motion: reduce)" in css

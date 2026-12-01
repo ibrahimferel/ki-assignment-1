@@ -86,6 +86,31 @@ pattern: arrow keys switch between them.
 - **Reduced motion:** with `prefers-reduced-motion`, all of it is switched off:
   animations and transitions end at once, and the script does nothing.
 
+### Colours and light mode
+
+- **`css/theme.css`** holds the whole palette as tokens (`--panel`,
+  `--accent`, `--coral`, `--ok`, `--bad`, …), with a dark and a light set.
+  `storage.css`, `storage-refinements.css`, `sharing.css`, `signing.css` and
+  `motion.css` contain no hex colours any more; a test checks this.
+- **Two brand colours:**
+  - **Teal** for actions.
+  - **Coral** as the warm second colour: heading dots, the second background
+    glow, the nav underline and active-tab gradient, the avatar, "Ready to
+    sign" count, step numbers, PDF badges and the sign dialog icon.
+
+  Coral is an orange-red, kept separate from the "Not valid" red, which
+  always comes with ✗ and words.
+- **Light mode:**
+  - The sun/moon button in the shared header switches theme.
+  - `js/theme.js` runs in `<head>` before the stylesheets, so the page never
+    flashes in the wrong colours.
+  - With no saved choice the page follows the system setting.
+  - The choice is a display preference stored in `localStorage` (no record
+    data).
+  - Colours fade between themes, except on first load.
+- The login, register and landing pages have their own stylesheets and are
+  still dark only.
+
 ## 3. API used
 
 | Call | Used for |

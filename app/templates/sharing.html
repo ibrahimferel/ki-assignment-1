@@ -1,10 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Sharing{% endblock %}
 {% block head %}
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/storage.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/storage-refinements.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/sharing.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
 <script src="{{ url_for('static', filename='js/sharing.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
 {% endblock %}
