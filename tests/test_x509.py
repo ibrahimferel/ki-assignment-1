@@ -288,12 +288,15 @@ def test_max_common_name_length_is_64():
 
 
 def test_encode_name_matches_cryptography():
-    def name(*attributes):
-        return cx509.Name([cx509.NameAttribute(oid, value) for oid, value in attributes]).public_bytes()
-
-    cn, o = (NameOID.COMMON_NAME, "alice"), (NameOID.ORGANIZATION_NAME, "MedVault")
-    # Either RDN order is a valid reading of "CN=alice, O=MedVault".
-    assert encode_name("alice") in {name(o, cn), name(cn, o)}
+    expected = cx509.Name([
+        cx509.NameAttribute(NameOID.COUNTRY_NAME, "ID"),
+        cx509.NameAttribute(NameOID.STATE_OR_PROVINCE_NAME, "Jawa Timur"),
+        cx509.NameAttribute(NameOID.LOCALITY_NAME, "Surabaya"),
+        cx509.NameAttribute(NameOID.ORGANIZATION_NAME, "MedVault"),
+        cx509.NameAttribute(NameOID.ORGANIZATIONAL_UNIT_NAME, "Digital Signature"),
+        cx509.NameAttribute(NameOID.COMMON_NAME, "alice"),
+    ]).public_bytes()
+    assert encode_name("alice") == expected
 
 
 def test_encode_spki_matches_cryptography(pool_key, reference_key):
