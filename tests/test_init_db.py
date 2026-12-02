@@ -20,14 +20,20 @@ from app.extensions import db
 TABLES = [
     "access_request",
     "cipher_copy",
+    "pdf_signature",
     "shared_copy",
+    "signing_key",
     "stored_file",
     "user",
     "user_key",
 ]
 # The tables that existed before Assignment 2 (key management).
 OLD_TABLES = ["cipher_copy", "stored_file", "user"]
-NEW_TABLES = ["access_request", "shared_copy", "user_key"]
+# Assignment 2 (key management) and Assignment 3 (digital signature).
+SHARING_TABLES = ["access_request", "shared_copy", "user_key"]
+SIGNING_TABLES = ["pdf_signature", "signing_key"]
+# Everything an Assignment 1 database does not have yet.
+NEW_TABLES = sorted(SHARING_TABLES + SIGNING_TABLES)
 posix_only = pytest.mark.skipif(
     os.name != "posix", reason="owner-only folders need POSIX permissions"
 )
@@ -200,6 +206,58 @@ def test_an_assignment_1_database_gets_the_new_tables_and_keeps_its_data(
             1,
         )
         for name in NEW_TABLES:
+            assert con.execute(f"SELECT COUNT(*) FROM {name}").fetchone() == (
+                0,
+            )
+    finally:
+        con.close()
+
+
+def test_an_assignment_2_database_gets_only_the_two_signing_tables(
+    make_app, tmp_path
+):
+    flask_app = make_app()
+    before_tables = sorted(OLD_TABLES + SHARING_TABLES)
+    with flask_app.app_context():
+        db.metadata.create_all(
+            db.engine,
+            tables=[db.metadata.tables[n] for n in before_tables],
+        )
+    assert table_names(tmp_path) == before_tables
+    run_sql(
+        tmp_path,
+        'INSERT INTO "user" (username, password_hash, created_at) '
+        "VALUES ('keepme', 'h', '2026-01-01 00:00:00')",
+        "INSERT INTO user_key (user_id, public_key_pem, "
+        "encrypted_private_key, created_at) "
+        "VALUES (1, x'01', x'02', '2026-01-01 00:00:00')",
+    )
+    names = ", ".join("'%s'" % n for n in before_tables)
+    snapshot = (
+        "SELECT name, sql FROM sqlite_master WHERE name IN (%s) "
+        "ORDER BY name" % names
+    )
+    con = sqlite3.connect(str(db_file(tmp_path)))
+    try:
+        before = con.execute(snapshot).fetchall()
+    finally:
+        con.close()
+
+    report = init_db(flask_app)
+
+    assert report.tables_created == tuple(SIGNING_TABLES)
+    assert report.tables_existing == tuple(before_tables)
+    assert table_names(tmp_path) == TABLES
+    con = sqlite3.connect(str(db_file(tmp_path)))
+    try:
+        assert con.execute(snapshot).fetchall() == before  # not altered
+        assert con.execute('SELECT username FROM "user"').fetchall() == [
+            ("keepme",)
+        ]
+        assert con.execute("SELECT COUNT(*) FROM user_key").fetchone() == (
+            1,
+        )
+        for name in SIGNING_TABLES:
             assert con.execute(f"SELECT COUNT(*) FROM {name}").fetchone() == (
                 0,
             )

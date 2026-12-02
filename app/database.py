@@ -26,6 +26,8 @@ EXPECTED_TABLES = frozenset(
         "user_key",
         "access_request",
         "shared_copy",
+        "signing_key",
+        "pdf_signature",
     }
 )
 STORAGE_MODE = 0o700  # only the owner may read, write or list the folder

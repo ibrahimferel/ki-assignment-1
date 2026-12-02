@@ -297,6 +297,23 @@ EXPECTED_COLUMNS = {
         "storage_name": ("VARCHAR(64)", False),
         "ciphertext_size": ("INTEGER", False),
     },
+    # Assignment 3 (digital signature).
+    "signing_key": {
+        "user_id": ("INTEGER", False),
+        "public_key_pem": ("BLOB", False),
+        "encrypted_private_key": ("BLOB", False),
+        "certificate_der": ("BLOB", False),
+        "key_sha256": ("VARCHAR(64)", False),
+        "created_at": ("DATETIME", False),
+    },
+    "pdf_signature": {
+        "id": ("INTEGER", False),
+        "signed_file_id": ("INTEGER", False),
+        "source_file_id": ("INTEGER", True),
+        "signer_id": ("INTEGER", False),
+        "signed_at": ("DATETIME", False),
+        "digest_sha256": ("VARCHAR(64)", False),
+    },
 }
 
 

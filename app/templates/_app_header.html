@@ -1,0 +1,14 @@
+{# Header shared by every page behind the login, so the navigation is the same everywhere. #}
+{% set nav_items = [
+  ('main.index', 'Your vault'),
+  ('main.sharing_page', 'Sharing'),
+  ('main.signing_page', 'Signatures'),
+] %}
+<header class="vault-header container">
+  <a class="brand" href="{{ url_for('main.index') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h6l3-7 5 13 3-6h7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>medvault<span class="accent">.</span></span></a>
+  <nav aria-label="Main">{% for endpoint, label in nav_items %}<a href="{{ url_for(endpoint) }}"{% if request.endpoint == endpoint %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <div class="header-actions">
+    {% include "_theme_toggle.html" %}
+    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="logout" type="submit">Log out <span aria-hidden="true">&#8599;</span></button></form>
+  </div>
+</header>

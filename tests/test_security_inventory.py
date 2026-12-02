@@ -17,6 +17,7 @@ end can plant a bad route or a leak and prove that the check really finds it.
 """
 
 import base64
+import io
 import json
 import re
 from urllib.parse import urlsplit
@@ -657,3 +658,126 @@ def test_an_unexpected_error_shows_nothing_about_itself(web, caplog):
         assert word not in body
     assert detail not in str(response.headers)
     assert leaks(body.encode(), secrets_to_hide(web)) == []
+
+
+# ------------------------------------- signing routes (Member 3, Tugas 8)
+#
+# The inventory above already finds the four /signing routes by itself (CSRF
+# and login checks). It only uses an anonymous client, so these tests send
+# malformed requests as a LOGGED-IN user: they must be refused with 400, 404
+# or 422, never accepted and never a 500.
+
+SIGNING_RULES = {
+    ("/signing/documents", "GET"),
+    ("/signing/documents/<int:file_id>/sign", "POST"),
+    ("/signing/documents/<int:file_id>/verify", "GET"),
+    ("/signing/verify", "POST"),
+}
+SIGNING_PDF = (b"%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n"
+               b"trailer << /Root 1 0 R >>\n%%EOF\n")
+
+
+def _signing_client(web):
+    add_user(web)
+    client = web.test_client()
+    log_in(client)
+    web.config["PROPAGATE_EXCEPTIONS"] = False  # a crash must show as 500
+    return client, {"X-CSRFToken": token_for(client)}
+
+
+def test_the_inventory_lists_the_signing_routes(web):
+    found = {(rule.rule, method) for rule, method in inventory(web)
+             if rule.rule.startswith("/signing/")}
+    assert found == SIGNING_RULES
+
+
+@pytest.mark.parametrize("label, kwargs", [
+    ("no body", {}),
+    ("not json", {"data": "password=x",
+                  "content_type": "application/x-www-form-urlencoded"}),
+    ("broken json", {"data": "{", "content_type": "application/json"}),
+    ("json list", {"json": ["x"]}),
+    ("json string", {"json": "x"}),
+    ("password number", {"json": {"password": 123}}),
+    ("password object", {"json": {"password": {"a": 1}}}),
+    ("password empty", {"json": {"password": ""}}),
+    ("password huge", {"json": {"password": "x" * 100000}}),
+])
+@pytest.mark.parametrize("target", ["missing", "own"])
+def test_malformed_sign_requests_of_a_logged_in_user(web, label, kwargs, target):
+    client, headers = _signing_client(web)
+    file_id = 999999
+    if target == "own":
+        file_id = client.post(
+            "/storage/upload", headers=headers,
+            data={"kind": "document",
+                  "file": (io.BytesIO(SIGNING_PDF), "a.pdf")},
+            content_type="multipart/form-data",
+        ).get_json()["id"]
+    response = client.post("/signing/documents/%d/sign" % file_id,
+                           headers=headers, **kwargs)
+    assert response.status_code in (400, 404, 422), (label, response.status_code)
+
+
+@pytest.mark.parametrize("label, data", [
+    ("no fields", {}),
+    ("text field only", {"file": "not a file"}),
+    ("other field", {"other": (io.BytesIO(SIGNING_PDF), "a.pdf")}),
+    ("empty file", {"file": (io.BytesIO(b""), "a.pdf")}),
+    ("not a pdf", {"file": (io.BytesIO(b"\x00" * 64), "a.pdf")}),
+    ("pdf without signature", {"file": (io.BytesIO(SIGNING_PDF),
+                                        "a.pdf")}),
+    ("pdf header only", {"file": (io.BytesIO(b"%PDF-"), "a")}),
+])
+def test_malformed_verify_uploads_of_a_logged_in_user(web, label, data):
+    client, headers = _signing_client(web)
+    response = client.post("/signing/verify", headers=headers, data=data,
+                           content_type="multipart/form-data")
+    assert response.status_code in (400, 422), (label, response.status_code)
+    assert response.is_json
+
+
+@pytest.mark.parametrize("path", [
+    "/signing/documents/0/verify",
+    "/signing/documents/999999/verify",
+    "/signing/documents/99999999999999999999/verify",
+])
+def test_verify_of_a_missing_record_is_404(web, path):
+    client, _ = _signing_client(web)
+    assert client.get(path).status_code == 404
+
+
+def test_signing_answers_carry_the_security_headers(web):
+    client, headers = _signing_client(web)
+    for response in (
+        client.get("/signing/documents"),
+        client.post("/signing/verify", headers=headers, data={}),
+        client.post("/signing/documents/1/sign", headers=headers, json={}),
+    ):
+        assert response.headers["X-Content-Type-Options"] == "nosniff"
+        assert response.headers["X-Frame-Options"] == "DENY"
+        assert "Content-Security-Policy" in response.headers
+
+
+def test_signing_never_shows_or_logs_the_password(web, caplog, capsys):
+    caplog.set_level("DEBUG")
+    client, headers = _signing_client(web)
+    file_id = client.post(
+        "/storage/upload", headers=headers,
+        data={"kind": "document",
+              "file": (io.BytesIO(SIGNING_PDF), "a.pdf")},
+        content_type="multipart/form-data",
+    ).get_json()["id"]
+    answers = [
+        client.post("/signing/documents/%d/sign" % file_id, headers=headers,
+                    json={"password": SENTINEL_WRONG}),
+        client.post("/signing/documents/%d/sign" % file_id, headers=headers,
+                    json={"password": GOOD}),
+    ]
+    captured = capsys.readouterr()
+    for blob in [a.get_data() for a in answers] + [
+            str(a.headers).encode() for a in answers] + [
+            caplog.text.encode(), captured.out.encode(), captured.err.encode()]:
+        assert SENTINEL_WRONG.encode() not in blob
+        assert GOOD.encode() not in blob
+        assert b"PRIVATE KEY" not in blob

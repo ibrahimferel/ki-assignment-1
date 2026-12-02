@@ -36,8 +36,11 @@ def cleanup_ciphertexts(names):
     return failed
 
 
-def create_record(*, plaintext, kind, filename, content_type):
-    """Return StoredFile tersimpan, dengan tiga CipherCopy."""
+def create_record(*, plaintext, kind, filename, content_type, commit=True):
+    """Return StoredFile tersimpan, dengan tiga CipherCopy.
+
+    ``commit=False``: hanya flush; pemanggil wajib commit, atau rollback dan
+    ``cleanup_ciphertexts`` nama file salinannya bila gagal."""
     if not current_user.is_authenticated:
         raise PermissionError("Login diperlukan")
     if not isinstance(kind, str) or (kind != PERSONAL_KIND and kind not in UPLOAD_FORMATS):
@@ -80,7 +83,10 @@ def create_record(*, plaintext, kind, filename, content_type):
             ))
         if len(stored.copies) != 3:
             raise ValueError("Tiga salinan ciphertext diperlukan")
-        db.session.commit()
+        if commit:
+            db.session.commit()
+        else:
+            db.session.flush()
     except Exception:
         db.session.rollback()
         cleanup_ciphertexts(written)

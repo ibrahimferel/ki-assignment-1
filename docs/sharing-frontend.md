@@ -125,13 +125,16 @@ Everything is inside one function scope; no globals. Main parts:
   cleared in a `finally` block after every attempt. The package field is
   cleared when the dialog closes. On `429` the Unlock button is disabled for
   `Retry-After` seconds with a countdown; this lock lives in memory only.
-- **Shared files**: the unlock response is kept in memory in a map keyed by
-  request id (`unlocked`), because the server has no endpoint that lists a
-  share's files. `openShared()` draws the popup from that map. A one-second
-  `tick()` updates the countdown and drops unlocks whose 15-minute window or
-  share has ended: it closes the popup with a message and swaps the row's
-  buttons back. List refreshes do the same check, so a revoke is noticed. The
-  popup is emptied (previews removed) whenever it closes, including with Esc.
+- **Shared files**: the unlock response is kept in a map keyed by request id
+  (`unlocked`), because the server has no endpoint that lists a share's files.
+  `openShared()` draws the popup from that map. A one-second `tick()` updates the
+  countdown and drops unlocks whose 15-minute window or share has ended: it closes
+  the popup with a message and swaps the row's buttons back. List refreshes do the
+  same check, so a revoke is noticed. The popup is emptied (previews removed)
+  whenever it closes, including with Esc.
+- **Focus**: when the last open dialog closes, keyboard focus returns to the
+  button that opened it. The row is redrawn in between, so the button is found
+  again by its card (`data-card="role:id"`) and its position, not by element.
 - **Previews** use `<img src=".../view">` with an `error` handler. **Downloads**
   are plain links to `.../download`, as the handoff specifies. **Personal data**
   is fetched as JSON and drawn with `textContent`.
@@ -176,33 +179,66 @@ python -m pytest -q tests/test_sharing_page.py tests/test_auth_routes.py tests/t
 - 2 (`test_login_key.py`, `test_models.py`) failed once with an unclosed SQLite
   connection warning and passed when re-run, so they are flaky and unrelated.
 
-## 8. Manual verification done
+## 8. Verification done
 
-A throwaway database (users `demo-a`, `demo-b`, synthetic records) was served on
-port 8765. `127.0.0.1` and `localhost` were used as two separate browser
-sessions (cookies are per host). Result of each check:
+### 8.1 In the browser (two sessions, throwaway database)
+
+`127.0.0.1` and `localhost` were used as two separate sessions (cookies are per
+host). Everything below was done with synthetic data.
 
 | Check | Result |
 |---|---|
-| A sends a request (valid and invalid input) | Works; invalid input gets a clear message. |
-| B sees it, opens the picker, submits with nothing ticked | Blocked with a message; nothing sent. |
-| B approves 2 of 3 records | Package of 545 characters shown; list shows the new status. |
-| A unlocks with a wrong password | Generic message; password field cleared. |
-| A unlocks with the package of another request | Same generic message. |
-| A unlocks correctly | Only the 2 selected records appear, with expiry and unlock countdown. |
-| Personal-data viewer | Shows all four fields. |
-| Image preview (a real synthetic PNG) | Displays. A 33-byte fixture "PNG" is not a decodable image, so the fallback message shows instead. |
-| B revokes | B's list updates; A's next file call returns 404, which is handled, and a refresh locks the panel. |
+| Request access: invalid input, then a valid request | Works; clear message for invalid input. |
+| Owner opens the picker, submits with nothing ticked | Blocked with a message; nothing sent. |
+| Owner approves 2 of 3 records | Key package shown; the row changes to "You shared records with ...". |
+| Requester unlocks with a wrong password | Generic message; password field cleared. |
+| Requester pastes a package from another request | Same generic message. |
+| Requester pastes the real package with **one character changed** | Same generic message, password cleared, nothing opened; the real package then opens. |
+| Correct unlock | Only the selected records are listed; the real PNG previews; the personal-data viewer shows all four fields. |
+| PDF and MP4 in the popup | Download link only, no preview. |
+| Owner revokes while the popup is open | The popup closes on the next action with a message; the request moves to Past requests. |
 | Five wrong unlocks | The sixth returns 429; Unlock is disabled with a countdown. |
 | Invalid CSRF token | "This page has expired. Reload the page and try again." |
 | Session ended on the server, then Refresh | Browser is sent to the login page. |
-| Mobile width (375 px) | No horizontal scroll. |
+| Esc closes the popup | Yes, and the file list is emptied. |
+| Arrow keys on the two selector cards | Left and Right switch card and move focus; only the selected card is in the tab order. |
+| Phone width (375 px) | No horizontal scroll. |
+| DevTools | No CSP violations and no script errors in any flow above. |
 
-Not yet done: the PDF's scenarios 3 (user C pastes A's package), 4 (one
-character changed), 6 to 9 in two real browsers, the 15-minute and 7-day
-expiry paths with real time passing, and the real screenshots and walkthrough for
-the report. Download links were checked for the right `href` but a browser
-download was not saved and compared by hash.
+### 8.2 Scenarios from the plan, run against the real app code
+
+These were run with a script against a freshly seeded throwaway database
+(users A requester, B owner, C third user), using the same HTTP calls the page
+makes. **40 of 40 checks passed.**
+
+| Scenario | What was checked | Result |
+|---|---|---|
+| 3. A third user uses A's key package | C unlocking A's request: 404. C unlocking C's own request with A's package: 422. A using C's package: 422. | Pass |
+| 4. Package changed or wrong password | One character changed: 422. Wrong password: 422. Afterwards the files still return 404. | Pass |
+| 6. A learns nothing before unlocking | The request list has no file info, key package or unlock time. File, download and personal-data endpoints before unlock: 404. | Pass |
+| 7. B's `/storage` URLs stay private | A requesting B's download, view and personal URLs: 404. A's `/storage/` list contains none of B's records. | Pass |
+| 8. B deletes a shared record | The shared-copy row and its file on disk are removed. A's download then returns 404. The other shared record still works. | Pass |
+| 9. Wrong-role actions | A approving own request, C approving, C rejecting, A revoking: all 404. C or A reading the key package: 404. A requesting self: 400. B approving a file id B does not own: rejected. | Pass |
+| Integrity | A downloaded PNG has the same SHA-256 as the original. The preview is inline `image/png` with the sandbox CSP. An unselected PDF returns 404. | Pass |
+| Secrets in the database | No unencrypted private key anywhere in the database file. Encrypted private keys are present. Share keys are stored wrapped. | Pass |
+
+### 8.3 Test suite
+
+Full suite (17 and 18 Nov 2026, Windows): 1573 passed, 14 skipped, 6 failed.
+None of the failures comes from this work: 4 in `tests/test_init_db.py` need
+symlink permission that this Windows account lacks (they fail the same way with
+all Member 4 changes stashed), and 2 (`test_login_key.py`, `test_models.py`) fail
+only in the full run with an unclosed SQLite connection warning and pass when
+run alone.
+
+### 8.4 Not verified
+
+- The 15-minute unlock window ending on its own (the code path that closes the
+  popup was exercised by a revoke, and an expired share was shown using aged
+  data, but a real 15-minute wait was not done).
+- A browser file download saved to disk. The bytes were compared by hash through
+  the same endpoint, but the browser's save dialog was not used.
+- A screen reader.
 
 ## 9. Known limitations and notes
 
@@ -210,9 +246,9 @@ download was not saved and compared by hash.
   error. The handoff asks for normal links; a `fetch`-and-save version would give
   friendlier errors but holds the file in memory.
 - After a reload the shared-file list is gone (no listing endpoint exists, and
-  the list is deliberately not saved in browser storage). The requester must
-  unlock again while the share is active. "Open files" only works while the
-  unlock window is open and the page has not been reloaded.
+  the list is deliberately kept in memory only, not in browser storage). The
+  requester unlocks again while the share is active. **Open files** only works
+  while the unlock window is open and the page has not been reloaded.
 - If the owner revokes while the popup is open, the popup closes the next time
   the requester opens a file or the list refreshes, not instantly.
 - The unlock lock after a 429 is per page load, in memory. The server still
@@ -224,9 +260,9 @@ download was not saved and compared by hash.
 
 ## 10. Remaining work
 
-- Run the full two-browser scenarios on every team member's laptop.
-- Take real screenshots for the report section "Screenshots and demo
-  walkthrough", and rehearse the 5-minute demo twice in a row.
+- Real screenshots and the walkthrough for the report section "Screenshots and
+  demo walkthrough", and a rehearsal of the 5-minute demo twice in a row.
+- Run the two-browser scenarios on every team member's laptop.
 - Optional: a `fetch`-based download that shows friendly errors.
 
 ## 11. Demo data

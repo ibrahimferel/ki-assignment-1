@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="A personal space for your health documents and information.">
   <title>MedVault — Your records, within reach</title>
+  <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/credits.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/medical-images.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
   <script src="{{ url_for('static', filename='js/landing.js') }}" defer></script>
 </head>
 <body>
@@ -19,6 +21,7 @@
       <a class="brand" href="#top" aria-label="MedVault home"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M4 17h6l3-7 5 13 3-6h7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>medvault<span class="brand-dot">.</span></span></a>
       <nav class="desktop-nav" aria-label="Main navigation"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#faq">FAQ</a></nav>
       <div class="header-actions"><a class="login-link" href="{{ url_for('auth.login') }}">Log in</a><a class="button button-small" href="{{ url_for('auth.register') }}">Create account <span aria-hidden="true">↗</span></a></div>
+      {% include "_theme_toggle.html" %}
       <details class="mobile-menu"><summary aria-label="Open navigation"><span></span><span></span></summary><nav aria-label="Mobile navigation"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#faq">FAQ</a><a href="{{ url_for('auth.login') }}">Log in</a><a href="{{ url_for('auth.register') }}">Create account</a></nav></details>
     </header>
       <section class="hero-content container" aria-labelledby="hero-title">

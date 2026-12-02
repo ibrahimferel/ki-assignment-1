@@ -1,5 +1,6 @@
-"""Database models: ``user``, ``stored_file``, ``cipher_copy`` and the
-key sharing tables ``user_key``, ``access_request`` and ``shared_copy``.
+"""Database models: ``user``, ``stored_file``, ``cipher_copy``, the key
+sharing tables ``user_key``, ``access_request`` and ``shared_copy``, and the
+digital signature tables ``signing_key`` and ``pdf_signature``.
 
 The layout follows docs/data-model.md. One ``User`` owns many ``StoredFile``
 rows, and every ``StoredFile`` has three ``CipherCopy`` rows (AES, DES, RC4).
@@ -11,6 +12,12 @@ tables. ``user_key`` keeps a public key and a private key that is
 encrypted with the user's own password. ``access_request`` keeps the share
 key only wrapped with the master key. ``shared_copy`` points to a re-encrypted
 ciphertext file. No raw key is ever stored.
+
+Assignment 3 (digital signature, see docs/signing-design.md) adds two more
+tables and changes none of the old ones. ``signing_key`` keeps the signing key
+pair and certificate of one user; the private key is encrypted with the
+user's own password. ``pdf_signature`` ties a signed PDF record to the record
+it was made from and to its signer.
 
 Foreign keys are enforced by ``app.db_pragmas``. Do not remove that import:
 without it SQLite ignores ON DELETE CASCADE and accepts orphan rows.
@@ -31,7 +38,9 @@ __all__ = [
     "REQUEST_STATUSES",
     "AccessRequest",
     "CipherCopy",
+    "PdfSignature",
     "SharedCopy",
+    "SigningKey",
     "StoredFile",
     "User",
     "UserKey",
@@ -79,6 +88,21 @@ class User(db.Model):
         uselist=False,
         cascade="all, delete-orphan",
         passive_deletes=True,
+    )
+    # Assignment 3: the signing key of this user and the PDFs they signed.
+    signing_key = db.relationship(
+        "SigningKey",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    signatures = db.relationship(
+        "PdfSignature",
+        back_populates="signer",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="PdfSignature.id",
     )
     # Requests this user made (as the requester) and received (as the owner).
     requests_made = db.relationship(
@@ -168,6 +192,27 @@ class StoredFile(db.Model):
         cascade="all, delete-orphan",
         passive_deletes=True,
         order_by="SharedCopy.id",
+    )
+
+    # Assignment 3. ``signature`` is the signature held by this record (when
+    # it is a signed PDF); it goes away with the record. ``derived_signatures``
+    # are the signatures made from this record; they only lose the link
+    # (ON DELETE SET NULL). Both name their foreign key because
+    # ``pdf_signature`` has two foreign keys to this table.
+    signature = db.relationship(
+        "PdfSignature",
+        foreign_keys="PdfSignature.signed_file_id",
+        back_populates="signed_file",
+        uselist=False,
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
+    derived_signatures = db.relationship(
+        "PdfSignature",
+        foreign_keys="PdfSignature.source_file_id",
+        back_populates="source_file",
+        passive_deletes=True,
+        order_by="PdfSignature.id",
     )
 
     __table_args__ = (
@@ -396,3 +441,106 @@ class SharedCopy(db.Model):
                 "storage_name must be 16 to 64 letters, digits, '_' or '-'"
             )
         return value
+
+
+class SigningKey(db.Model):
+    """The signing key pair and certificate of one user (one row per user).
+
+    Separate from ``UserKey``: this key only signs PDFs, the other one only
+    opens share keys. ``encrypted_private_key`` is the private key encrypted
+    with the user's own password. ``certificate_der`` is the self-signed
+    X.509 certificate that goes into every signature, and ``key_sha256`` is
+    the fingerprint of the public key (unique: no two users share a key). The
+    three binary columns keep the bytes produced by the crypto layer.
+    """
+
+    __tablename__ = "signing_key"
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "user.id", ondelete="CASCADE", name="fk_signing_key_user_id"
+        ),
+        primary_key=True,
+    )
+    public_key_pem = db.Column(db.LargeBinary, nullable=False)
+    encrypted_private_key = db.Column(db.LargeBinary, nullable=False)
+    certificate_der = db.Column(db.LargeBinary, nullable=False)
+    key_sha256 = db.Column(db.String(64), nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=_utcnow)
+
+    user = db.relationship("User", back_populates="signing_key")
+
+    __table_args__ = (
+        db.UniqueConstraint("key_sha256", name="uq_signing_key_key_sha256"),
+    )
+
+
+class PdfSignature(db.Model):
+    """One signed PDF: the record that holds it and where it came from.
+
+    ``signed_file`` is the new record that holds the signed PDF; a record has
+    at most one signature. ``source_file`` is the record it was made from; it
+    becomes NULL when that record is deleted and the signed record stays.
+    ``signed_at`` is set by the signing service (UTC) and has no default on
+    purpose: it must be the same time that goes into the signature.
+    ``digest_sha256`` is the SHA-256 digest (hex) of the signed bytes.
+    """
+
+    __tablename__ = "pdf_signature"
+
+    id = db.Column(db.Integer, primary_key=True)
+    signed_file_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "stored_file.id",
+            ondelete="CASCADE",
+            name="fk_pdf_signature_signed_file_id",
+        ),
+        nullable=False,
+    )
+    source_file_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "stored_file.id",
+            ondelete="SET NULL",
+            name="fk_pdf_signature_source_file_id",
+        ),
+        nullable=True,
+    )
+    signer_id = db.Column(
+        db.Integer,
+        db.ForeignKey(
+            "user.id", ondelete="CASCADE", name="fk_pdf_signature_signer_id"
+        ),
+        nullable=False,
+    )
+    signed_at = db.Column(db.DateTime, nullable=False)
+    digest_sha256 = db.Column(db.String(64), nullable=False)
+
+    signed_file = db.relationship(
+        "StoredFile",
+        foreign_keys=[signed_file_id],
+        back_populates="signature",
+    )
+    source_file = db.relationship(
+        "StoredFile",
+        foreign_keys=[source_file_id],
+        back_populates="derived_signatures",
+    )
+    signer = db.relationship("User", back_populates="signatures")
+
+    # The unique signed_file_id also serves lookups by signed_file_id, so
+    # only the other two foreign keys get their own index. With a NULL
+    # source the CHECK is NULL, which SQLite accepts.
+    __table_args__ = (
+        db.UniqueConstraint(
+            "signed_file_id", name="uq_pdf_signature_signed_file_id"
+        ),
+        db.Index("ix_pdf_signature_source_file_id", "source_file_id"),
+        db.Index("ix_pdf_signature_signer_id", "signer_id"),
+        db.CheckConstraint(
+            "source_file_id != signed_file_id",
+            name="ck_pdf_signature_distinct_files",
+        ),
+    )

@@ -25,6 +25,16 @@ from app.crypto.share import (
     wrap_share_key,
 )
 
+from app.crypto.signing import (
+    CertificateInfo,
+    SignatureCheck,
+    SigningKeyOpenError,
+    certificate_info,
+    create_signing_identity,
+    sign_digest_cms,
+    verify_digest_cms,
+)
+
 __all__ = [
     "ALGORITHMS",
     "CryptoError",
@@ -43,5 +53,12 @@ __all__ = [
     "oaep_label",
     "share_aad",
     "unwrap_share_key",
-    "wrap_share_key",    
+    "wrap_share_key", 
+    "CertificateInfo",
+    "SignatureCheck",
+    "SigningKeyOpenError",
+    "certificate_info",
+    "create_signing_identity",
+    "sign_digest_cms",
+    "verify_digest_cms",   
 ]

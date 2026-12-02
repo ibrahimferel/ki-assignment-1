@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block title %}Signatures{% endblock %}
+{% block head %}
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/storage.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/storage-refinements.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/signing.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/theme.css') }}">
+<script src="{{ url_for('static', filename='js/signing.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/motion.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<div class="vault-frame" id="signing" data-documents-url="{{ url_for('signing.list_documents') }}" data-verify-url="{{ url_for('signing.verify_upload') }}" data-storage-url="{{ url_for('storage.index') }}" data-login-url="{{ url_for('auth.login') }}" data-username="{{ current_user.username }}" data-max-file="{{ config.MAX_CONTENT_LENGTH }}">
+  {% include "_app_header.html" %}
+
+  <div class="container vault-content signing-content">
+    <div class="signing-head">
+      <div>
+        <h1>Signatures<span class="accent">.</span></h1>
+        <p>Sign PDFs with your own key, and check whether a signed PDF is still intact.</p>
+      </div>
+      <p class="signed-in"><span class="avatar" aria-hidden="true">{{ current_user.username[:1] | upper }}</span><span>Logged in as <strong>{{ current_user.username }}</strong></span></p>
+    </div>
+
+    <div class="mode-tabs" role="tablist" aria-label="Signature tasks">
+      <button class="mode-tab" type="button" role="tab" id="tab-sign" aria-controls="panel-sign" aria-selected="true">
+        <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" stroke="currentColor" stroke-width="1.9"/></svg></span>
+        <span class="mode-text"><strong>Sign a document</strong><small>Sign a PDF from your vault with your key</small></span>
+      </button>
+      <button class="mode-tab" type="button" role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1">
+        <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.3 7.5 9.5 4.4-1.2 7.5-4.9 7.5-9.5V6L12 3Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="m8.5 12 2.4 2.4 4.6-4.8" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span class="mode-text"><strong>Verify a signature</strong><small>Check any signed PDF, from anyone</small></span>
+      </button>
+    </div>
+
+    <div id="signing-message" class="notice signing-notice" hidden>
+      <p id="signing-message-text" role="status" aria-live="polite"></p>
+      <div class="notice-actions"><button id="signing-message-verify" class="subtle-button" type="button" hidden>Verify it</button><a id="signing-message-download" class="record-download" hidden>Download signed PDF</a></div>
+    </div>
+
+    <!-- ============================== SIGN ============================== -->
+    <section class="tab-panel" id="panel-sign" role="tabpanel" aria-labelledby="tab-sign">
+      <div class="sign-layout">
+        <div class="panel">
+          <div class="panel-heading">
+            <div><span class="tag">YOUR PDFS</span><h2 id="documents-heading">Documents<span class="accent">.</span></h2></div>
+            <button class="subtle-button" type="button" id="refresh-documents">Refresh</button>
+          </div>
+          <p id="documents-status" class="field-hint" role="status" aria-live="polite">Loading documents...</p>
+          <div id="documents-empty" class="empty-state" hidden>
+            <strong>No PDF documents yet.</strong>
+            <span><a href="{{ url_for('main.index') }}#upload">Upload a PDF to your vault</a> as a medical document, then come back here to sign it.</span>
+          </div>
+
+          <div id="documents-groups" hidden>
+            <h3 class="group-title" id="unsigned-heading">Ready to sign <span class="count" id="unsigned-count">0</span></h3>
+            <p id="unsigned-empty" class="group-empty" hidden>Nothing waiting. Every PDF here has been signed.</p>
+            <ul id="documents-unsigned" class="document-list" aria-labelledby="unsigned-heading"></ul>
+
+            <h3 class="group-title" id="signed-heading">Signed copies <span class="count" id="signed-count">0</span></h3>
+            <p id="signed-empty" class="group-empty" hidden>No signed copies yet. Signing a PDF creates one here.</p>
+            <ul id="documents-signed" class="document-list" aria-labelledby="signed-heading"></ul>
+          </div>
+        </div>
+
+        <aside class="panel how-panel" aria-labelledby="how-heading">
+          <span class="tag">HOW IT WORKS</span>
+          <h2 id="how-heading">Signing<span class="accent">.</span></h2>
+          <ol class="steps">
+            <li><span class="step-number" aria-hidden="true">1</span><div><strong>Pick a PDF</strong><span>Choose a document under "Ready to sign".</span></div></li>
+            <li><span class="step-number" aria-hidden="true">2</span><div><strong>Confirm with your password</strong><span>It unlocks your private signing key for this one signature. It is not stored.</span></div></li>
+            <li><span class="step-number" aria-hidden="true">3</span><div><strong>Get a signed copy</strong><span>A new file ending in "-signed.pdf" is saved. The original stays unchanged.</span></div></li>
+          </ol>
+          <p class="how-note">Your first signature also creates your signing key pair, which takes a few seconds.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============================= VERIFY ============================= -->
+    <section class="tab-panel" id="panel-verify" role="tabpanel" aria-labelledby="tab-verify" hidden>
+      <div class="verify-layout">
+        <div class="panel">
+          <span class="tag">CHECK ANY FILE</span>
+          <h2 id="upload-verify-heading">Verify a PDF<span class="accent">.</span></h2>
+          <p id="verify-file-hint">The file is only checked, never saved. It can come from anyone, not just from MedVault.</p>
+          <form id="verify-form" novalidate>
+            <label class="dropzone" id="dropzone" for="verify-file">
+              <input id="verify-file" class="file-input" type="file" accept=".pdf,application/pdf" aria-describedby="verify-file-hint verify-limit">
+              <span class="dropzone-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+              <strong class="dropzone-title">Drop a signed PDF here</strong>
+              <span class="dropzone-sub">or <span class="dropzone-link">browse your files</span></span>
+              <small id="verify-limit" class="dropzone-limit">PDF only</small>
+            </label>
+            <div id="verify-chosen" class="chosen-file" hidden>
+              <span class="pdf-badge" aria-hidden="true">PDF</span>
+              <div class="chosen-meta"><strong id="verify-chosen-name"></strong><small id="verify-chosen-size"></small></div>
+              <button class="subtle-button" type="button" id="verify-again">Check again</button>
+            </div>
+          </form>
+        </div>
+
+        <section class="panel result-panel" id="result-panel" aria-labelledby="result-heading">
+          <span class="tag">VERIFICATION RESULT</span>
+          <h2 id="result-heading" tabindex="-1">Result<span class="accent">.</span></h2>
+          <p id="result-subject" class="result-subject" hidden></p>
+
+          <div id="result-idle" class="result-idle">
+            <p>Drop a PDF on the left, or press <strong>Verify</strong> on one of your signed copies. MedVault then runs three checks:</p>
+            <ul class="idle-checks">
+              <li><strong>Integrity</strong><span>Is the content exactly what was signed?</span></li>
+              <li><strong>Coverage</strong><span>Does the signature cover the whole file?</span></li>
+              <li><strong>Signer</strong><span>Does the key belong to a MedVault account?</span></li>
+            </ul>
+          </div>
+
+          <div id="result-loading" class="result-loading" hidden><span class="spinner" aria-hidden="true"></span><span>Checking the signature...</span></div>
+          <p id="result-status" role="status" aria-live="polite"></p>
+
+          <div id="result-body" hidden>
+            <div id="result-verdict" class="verdict"><span id="result-icon" class="verdict-icon" aria-hidden="true"></span><div><strong id="result-title"></strong><p id="result-reason"></p></div></div>
+            <ul id="result-checks" class="check-results"></ul>
+            <dl class="result-facts">
+              <div><dt id="result-signer-label">Signer</dt><dd id="result-signer"></dd></div>
+              <div><dt>Signing time</dt><dd id="result-time"></dd></div>
+            </dl>
+            <p class="result-note">Signer identity is checked against MedVault accounts. Other PDF readers may show the certificate as unverified because it is self-signed.</p>
+          </div>
+        </section>
+      </div>
+    </section>
+  </div>
+  <footer class="container vault-footer">PERSONAL RECORDS, THOUGHTFULLY ORGANIZED.</footer>
+
+  <dialog id="sign-dialog" aria-labelledby="sign-title">
+    <form id="sign-form" novalidate>
+      <span class="dialog-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><rect x="5" y="10.5" width="14" height="10" rx="2.5" stroke="currentColor" stroke-width="1.9"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" stroke="currentColor" stroke-width="1.9"/></svg></span>
+      <h2 id="sign-title">Sign document</h2>
+      <div class="dialog-file"><span class="pdf-badge" aria-hidden="true">PDF</span><strong id="sign-document"></strong></div>
+      <p id="sign-explain">Your password unlocks your signing key for this one signature. It is not stored.</p>
+      <p id="sign-key-note" class="key-note">If you don't have a signing key yet, one will be created for you the first time.</p>
+      <label for="sign-password">Your MedVault password</label>
+      <input id="sign-password" type="password" autocomplete="current-password" maxlength="1024" required aria-describedby="sign-explain">
+      <p id="sign-status" class="field-hint" role="status" aria-live="polite"></p>
+      <p id="sign-error" class="dialog-error" role="alert"></p>
+      <div class="dialog-actions"><button class="subtle-button" type="button" id="sign-cancel">Cancel</button><button class="primary button" type="submit" id="sign-submit">Sign PDF</button></div>
+    </form>
+  </dialog>
+</div>
+{% endblock %}

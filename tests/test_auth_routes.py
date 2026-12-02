@@ -134,6 +134,7 @@ def test_the_route_table_is_exactly_the_documented_one(site):
     assert rules == {
         ("/", ("GET",)),
         ("/sharing", ("GET",)),
+        ("/signing", ("GET",)),
         ("/auth/login", ("GET", "POST")),
         ("/auth/register", ("GET", "POST")),
         ("/auth/logout", ("POST",)),
@@ -156,6 +157,10 @@ def test_the_route_table_is_exactly_the_documented_one(site):
         ("/sharing/requests/<int:request_id>/files/<int:file_id>/download", ("GET",)),
         ("/sharing/requests/<int:request_id>/files/<int:file_id>/view", ("GET",)),
         ("/sharing/requests/<int:request_id>/files/<int:file_id>/personal", ("GET",)),
+        ("/signing/documents", ("GET",)),
+        ("/signing/documents/<int:file_id>/sign", ("POST",)),
+        ("/signing/documents/<int:file_id>/verify", ("GET",)),
+        ("/signing/verify", ("POST",)),
     }
 
 
@@ -201,9 +206,14 @@ def test_pages_never_load_anything_from_outside(browser):
         assert "http://" not in html and "https://" not in html
         scripts = re.findall(r"<script\b[^>]*>.*?</script>", html, re.I | re.S)
         allowed = {
-            "/": ['<script src="/static/js/landing.js" defer></script>'],
-            "/auth/register": ['<script src="/static/js/register.js" defer></script>'],
-            "/auth/login": ['<script src="/static/js/login.js" defer></script>'],
+            # theme.js (light/dark switch) runs before the first paint, so
+            # it is not deferred.
+            "/": ['<script src="/static/js/theme.js"></script>',
+                  '<script src="/static/js/landing.js" defer></script>'],
+            "/auth/register": ['<script src="/static/js/theme.js"></script>',
+                               '<script src="/static/js/register.js" defer></script>'],
+            "/auth/login": ['<script src="/static/js/theme.js"></script>',
+                            '<script src="/static/js/login.js" defer></script>'],
         }
         assert scripts == allowed[url]
 

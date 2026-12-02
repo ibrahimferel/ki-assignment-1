@@ -4,12 +4,12 @@
   justify-content: space-between;
   gap: 12px;
   margin-top: 16px;
-  color: #b7c3c5;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .comparison th.algorithm-name {
-  color: #76ead8;
+  color: var(--accent-text);
   font-size: 17px;
   font-weight: 800;
   letter-spacing: .03em;
@@ -21,14 +21,17 @@
   min-height: 40px;
   padding: 10px 15px;
   border-radius: 10px;
-  background: #2dd4bf;
-  color: #062c2a;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 12px;
   font-weight: 750;
 }
 
-.record-download:hover { background: #69e9d7; }
+.record-download:hover { background: var(--accent-hover); }
 
 @media (max-width: 650px) {
   .records-pagination { flex-wrap: wrap; }
 }
+
+/* Shared header: the page you are on. */
+.vault-header nav a[aria-current="page"] { color: var(--accent); }

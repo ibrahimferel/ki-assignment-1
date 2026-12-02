@@ -1,0 +1,242 @@
+/* Colour palette for the signed-in pages (vault, sharing, signatures).
+   Every colour in storage.css, sharing.css, signing.css and motion.css is a
+   token from here, so a theme only has to change these values.
+
+   Two colours carry the brand:
+   * teal  (--accent)  actions, links, focus of attention;
+   * coral (--coral)   warmth and highlights: the second glow, gradients,
+                        counts, step numbers, PDF badges.
+   Coral is kept apart from the "invalid" red (--bad), which only ever
+   appears together with a ✗ symbol and words. */
+
+/* The dark set also applies inside the photo areas of the public pages
+   (landing hero, the image beside the login and register forms): their text
+   sits on a darkened photo, so it stays light in both themes. */
+:root,
+:root[data-theme="dark"],
+:root[data-theme="light"] :is(.hero, .auth-visual) {
+  color-scheme: dark;
+
+  --page: #191b1b;
+  --bg: #090c0d;
+  --frame-border: #242929;
+  --panel: #111718;
+  --surface: #0f1617;
+  --surface-2: #121c1d;
+  --input: #0c1415;
+
+  --border: #253033;
+  --border-2: #344340;
+  --border-strong: #657d82;
+
+  --text-strong: #ffffff;
+  --text: #f4f7f7;
+  --text-soft: #cfdcd9;
+  --muted: #b7c3c5;
+  --subtle: #8fa3a0;
+
+  --accent: #2dd4bf;
+  --accent-hover: #69e9d7;
+  --accent-text: #75e6d4;
+  --accent-bright: #4ce8d1;
+  --accent-deep: #087a72;
+  --accent-soft: #12302b;
+  --accent-soft-2: #18302c;
+  --accent-border: #397c70;
+  --on-accent: #062c2a;
+
+  --coral: #ff8a65;
+  --coral-text: #ffab91;
+  --coral-soft: #3a2420;
+  --coral-soft-2: #2a1a16;
+  --coral-border: #6b3a2e;
+  --on-coral: #3a160c;
+
+  --focus: #38bdf8;
+
+  --ok: #7ff0ae;
+  --ok-border: #2f7f5a;
+  --ok-soft: #11301f;
+  --ok-soft-2: #14402a;
+  --on-ok: #0b2a19;
+
+  --warn: #f3e08a;
+  --warn-border: #b39b3c;
+  --warn-soft: #2c2810;
+  --warn-soft-2: #3a3312;
+
+  --bad: #ffb4b4;
+  --bad-text: #ffd7d7;
+  --bad-border: #a65454;
+  --bad-soft: #351d20;
+  --bad-soft-2: #4a2226;
+  --bad-solid: #7f292d;
+  --on-bad: #ffffff;
+
+  --shadow: #00000088;
+  --backdrop: #000000bb;
+  --glow-strength: .22;
+
+  /* Older names still used in a few rules. */
+  --teal: var(--accent);
+  --canvas: var(--page);
+  --card: var(--panel);
+  --deep: var(--accent-deep);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --page: #dde5e3;
+  --bg: #f5f8f7;
+  --frame-border: #c9d4d1;
+  --panel: #ffffff;
+  --surface: #f2f6f5;
+  --surface-2: #e8f0ee;
+  --input: #ffffff;
+
+  --border: #d5dfdc;
+  --border-2: #c2cfcb;
+  --border-strong: #8a9f9b;
+
+  --text-strong: #061413;
+  --text: #102120;
+  --text-soft: #2c3f3d;
+  --muted: #4b605d;
+  --subtle: #677b78;
+
+  --accent: #0b7d70;
+  --accent-hover: #096a5f;
+  --accent-text: #0a6e63;
+  --accent-bright: #14b8a6;
+  --accent-deep: #0b7d70;
+  --accent-soft: #daf3ee;
+  --accent-soft-2: #c6ece5;
+  --accent-border: #7fcabd;
+  --on-accent: #ffffff;
+
+  --coral: #e2552f;
+  --coral-text: #b83f1c;
+  --coral-soft: #ffe7df;
+  --coral-soft-2: #fff2ed;
+  --coral-border: #f4b5a2;
+  --on-coral: #ffffff;
+
+  --focus: #0369a1;
+
+  --ok: #157a3c;
+  --ok-border: #7cc59a;
+  --ok-soft: #e4f6ea;
+  --ok-soft-2: #d3f0dd;
+  --on-ok: #ffffff;
+
+  --warn: #7a5d00;
+  --warn-border: #d6b443;
+  --warn-soft: #fdf6d6;
+  --warn-soft-2: #f8ebb3;
+
+  --bad: #b42323;
+  --bad-text: #7a1717;
+  --bad-border: #e3a0a0;
+  --bad-soft: #fdeded;
+  --bad-soft-2: #fadada;
+  --bad-solid: #b42323;
+  --on-bad: #ffffff;
+
+  --shadow: #1c302c26;
+  --backdrop: #0d1c1a73;
+  --glow-strength: .16;
+}
+
+/* In light mode the landing hero stays a dark photo banner down to its
+   edge (its bottom line of text needs the dark behind it). */
+:root[data-theme="light"] .hero { border-radius: 0 0 28px 28px; overflow: hidden; }
+/* Text that inherits its colour must take it from the dark set too. */
+:root[data-theme="light"] :is(.hero, .auth-visual) { color: var(--text); }
+
+/* Smooth switch between themes (not on first paint, see theme.js). */
+.theme-ready body,
+.theme-ready .vault-frame,
+.theme-ready .panel,
+.theme-ready .overview-card,
+.theme-ready .document-item,
+.theme-ready .mode-tab {
+  transition: background-color .35s ease, border-color .35s ease, color .35s ease;
+}
+
+/* ------------------------------------------------------ coral accents */
+.welcome h1 .accent,
+.signing-head h1 .accent,
+.sharing-head h1 .accent { color: var(--coral); }
+
+.vault-header nav a::after { background: linear-gradient(90deg, var(--accent), var(--coral)) !important; }
+.avatar { background: linear-gradient(135deg, var(--accent), var(--coral)) !important; color: var(--on-accent) !important; }
+
+.mode-tab[aria-selected="true"] { overflow: hidden; }
+.mode-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--coral));
+}
+
+#unsigned-count { background: var(--coral-soft); color: var(--coral-text); }
+.step-number { border-color: var(--coral-border) !important; background: var(--coral-soft) !important; color: var(--coral-text) !important; }
+.steps li:hover .step-number { background: var(--coral) !important; color: var(--on-coral) !important; }
+.pdf-badge { color: var(--coral-text); }
+.dialog-icon { background: var(--coral-soft) !important; color: var(--coral) !important; }
+.overview-card:hover strong { color: var(--coral) !important; }
+.tag { border-color: var(--border-2); }
+.dropzone-link { color: var(--coral-text) !important; }
+
+/* --------------------------------------------------- theme toggle */
+.vault-header .header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.vault-header .header-actions form { margin-left: 0; }
+.site-header .theme-toggle { flex: none; }
+.auth-header-actions { display: flex; align-items: center; gap: 18px; }
+@media (max-width: 767px) {
+  .site-header .theme-toggle { margin-left: auto; }
+  .site-header .mobile-menu { margin-left: 4px; }
+}
+
+/* Coral heading dots on the public pages too. */
+.hero h1 .heading-period,
+.auth-card h1 .accent,
+.solution h2 .accent,
+.section-intro h2 .accent,
+.faq h2 .accent { color: var(--coral); }
+.theme-toggle {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-2);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .2s, border-color .2s;
+}
+.theme-toggle:hover { transform: translateY(-2px); border-color: var(--coral); }
+.theme-toggle svg { position: absolute; width: 20px; height: 20px; transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), opacity .3s; }
+.theme-toggle .icon-sun { color: var(--coral); }
+.theme-toggle .icon-moon { color: var(--accent); }
+:root[data-theme="dark"] .theme-toggle .icon-sun,
+:root:not([data-theme]) .theme-toggle .icon-sun { transform: translateY(28px) rotate(90deg); opacity: 0; }
+:root[data-theme="light"] .theme-toggle .icon-moon { transform: translateY(-28px) rotate(-90deg); opacity: 0; }
+
+/* ----------------------------------------- light-theme adjustments */
+:root[data-theme="light"] .vault-frame { box-shadow: 0 25px 55px var(--shadow); }
+:root[data-theme="light"] .brand-mark { color: #ffffff; }
+:root[data-theme="light"] .dropzone { background: radial-gradient(circle at 50% 35%, var(--accent-soft) 0, transparent 60%), var(--surface); }
+:root[data-theme="light"] .verdict p { color: var(--text) !important; }
+:root[data-theme="light"] .panel:hover { box-shadow: 0 18px 50px var(--shadow); }
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle svg, .theme-ready body { transition: none; }
+}
