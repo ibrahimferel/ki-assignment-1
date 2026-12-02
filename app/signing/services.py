@@ -1,12 +1,3 @@
-"""Sign and verify services (Member 3, Tugas 4 and 5).
-
-Glue between storage (Assignment 1), crypto (Contract 1, Member 2), the
-tables (Contract 2, Member 1) and the PDF layer (Contract 3). Routes call
-only the public functions below; result dicts follow Contract 4.
-
-Never log or return passwords, keys or document contents.
-"""
-
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
 
@@ -58,64 +49,43 @@ DECRYPT_ALGORITHM = "AES"
 SIGN_REASON = "Ditandatangani di MedVault"
 SIGNED_SUFFIX = "-signed.pdf"
 FALLBACK_STEM = "document"
-# Room for the suffix inside the 255-character file name column.
+
 MAX_STEM_LENGTH = 255 - len(SIGNED_SUFFIX)
 MAX_PASSWORD_LENGTH = 1024
 
-# Same message as the crypto layer uses for a key that cannot be opened.
 WRONG_PASSWORD = "could not open the signing key"
 
-# Fixed reason codes for the PDF side; the crypto side uses
-# SignatureCheck.reason as is (ok, bad_format, digest_mismatch, ...).
 REASON_NOT_COVERED = "not_covered"
 REASON_MULTIPLE_SIGNATURES = "multiple_signatures"
 
-
 class NotSignable(ValueError):
-    """Not a PDF document of this user, or a PDF that cannot be processed
-    (422). Generic message."""
-
     def __init__(self, message="Dokumen tidak dapat diproses"):
         super().__init__(message)
 
-
 class AlreadySigned(ValueError):
-    """The PDF already carries a signature (409, K10)."""
-
     def __init__(self, message="PDF sudah bertanda tangan"):
         super().__init__(message)
 
-
 class SignThrottled(Exception):
-    """Too many wrong passwords (429). ``retry_after`` in whole seconds."""
-
     def __init__(self, retry_after: int):
         super().__init__("Terlalu banyak percobaan")
         self.retry_after = max(1, int(retry_after))
 
-
 def _sign_limiter():
-    """The app's ``SignLimiter`` (``app/signing/throttle.py``)."""
     return sign_limiter(current_app)
 
-
 def _now() -> datetime:
-    """One server time (UTC, no microseconds) for /M, CMS and signed_at."""
     return datetime.now(timezone.utc).replace(microsecond=0)
-
 
 def _naive_utc(moment: datetime) -> datetime:
     if(moment.tzinfo is not None):
         moment = moment.astimezone(timezone.utc).replace(tzinfo=None)
     return moment
 
-
 def _iso(moment: Optional[datetime]) -> Optional[str]:
-    """ISO 8601 UTC with a ``Z``, like the sharing API."""
     if(moment is None):
         return None
     return _naive_utc(moment).isoformat() + "Z"
-
 
 def _is_signable_kind(stored: StoredFile) -> bool:
     return (
@@ -123,23 +93,18 @@ def _is_signable_kind(stored: StoredFile) -> bool:
         and stored.content_type == PDF_CONTENT_TYPE
     )
 
-
 def _read_plaintext(stored: StoredFile) -> bytes:
-    """Decrypt the AES copy; every failure is a generic 422."""
     try:
         return decrypt_record(stored, DECRYPT_ALGORITHM)
     except(CryptoError, ValueError, OSError):
         raise NotSignable() from None
 
-
 def _signed_name(original: str) -> str:
-    """``<name without extension>-signed.pdf``, cleaned like uploads."""
     stem = original.rsplit(".", 1)[0] if "." in original else original
     stem = secure_filename(stem)[:MAX_STEM_LENGTH]
     if(not stem):
         stem = FALLBACK_STEM
     return stem + SIGNED_SUFFIX
-
 
 def _check_password(password) -> str:
     if(not isinstance(password, str) or not password):
@@ -148,12 +113,7 @@ def _check_password(password) -> str:
         raise ValidationError("Password terlalu panjang")
     return password
 
-
-# --- list -------------------------------------------------------------------
-
-
 def list_documents(user) -> Dict[str, Any]:
-    """``GET /signing/documents``: the user's PDF records, newest first."""
     query = (
         owned_select(StoredFile)
         .add_columns(PdfSignature)
@@ -182,22 +142,10 @@ def list_documents(user) -> Dict[str, Any]:
         })
     return {"documents": documents}
 
-
-# --- sign -------------------------------------------------------------------
-
-
 class _WrongPassword(Exception):
-    """Internal: the account password did not match at the first signing."""
-
+    pass
 
 def _get_or_create_key(user, password: str) -> Tuple[SigningKey, bool]:
-    """The user's signing key row, made at the first signing (K2).
-
-    Returns ``(row, created)``. The account password is checked BEFORE a
-    new identity is made, otherwise a typo would lock the new key with the
-    wrong password for ever. Two parallel first signings: the loser of the
-    unique race reuses the winner's row.
-    """
     row = db.session.get(SigningKey, user.id)
     if(row is not None):
         return row, False
@@ -223,7 +171,6 @@ def _get_or_create_key(user, password: str) -> Tuple[SigningKey, bool]:
         db.session.rollback()
         existing = db.session.get(SigningKey, user.id)
         if(existing is None):
-            # A key_sha256 collision with another user: not a password issue.
             raise CryptoError("could not create the signing key") from None
         return existing, False
     except Exception:
@@ -231,16 +178,10 @@ def _get_or_create_key(user, password: str) -> Tuple[SigningKey, bool]:
         raise
     return row, True
 
-
 def _store_signed(
     *, user, source_id: int, name: str, signed_pdf: bytes,
     signed_at: datetime, digest: bytes,
 ) -> StoredFile:
-    """New record + ``pdf_signature`` row in ONE commit, or nothing at all.
-
-    ``create_record(commit=False)`` only flushes; if the commit fails the
-    transaction is rolled back and the new ciphertext files are removed.
-    """
     record = create_record(
         plaintext=signed_pdf,
         kind=DOCUMENT_KIND,
@@ -264,13 +205,7 @@ def _store_signed(
         raise
     return record
 
-
 def sign_document(user, record_id: int, password: str) -> Dict[str, Any]:
-    """``POST /signing/documents/<id>/sign`` -> Contract 4 body (201).
-
-    Order: ownership and type, not signed yet, limiter slot, key, PDF and
-    CMS, size, store. Only a wrong password keeps the limiter slot.
-    """
     password = _check_password(password)
 
     stored = get_owned_or_404(StoredFile, record_id)
@@ -285,7 +220,6 @@ def sign_document(user, record_id: int, password: str) -> Dict[str, Any]:
 
     plaintext = _read_plaintext(stored)
     if(has_signature(plaintext)):
-        # Also true for a signature we cannot read: still 409, never 422.
         raise AlreadySigned()
 
     source_id = stored.id
@@ -299,10 +233,6 @@ def sign_document(user, record_id: int, password: str) -> Dict[str, Any]:
     password_wrong = False
     succeeded = False
     try:
-        # The PDF is prepared and its final size checked BEFORE a first key
-        # is made, so a broken or too large PDF never leaves a new key
-        # behind that the response would not report (key_created).
-        # embed_signature keeps the length, so this is the final size.
         now = _now()
         prepared = prepare_for_signing(
             plaintext,
@@ -355,20 +285,13 @@ def sign_document(user, record_id: int, password: str) -> Dict[str, Any]:
         "key_created": key_created,
     }
 
-
-# --- verify -----------------------------------------------------------------
-
-
 def verify_stored(user, record_id: int) -> Dict[str, Any]:
-    """``GET /signing/documents/<id>/verify``: only the user's own record."""
     stored = get_owned_or_404(StoredFile, record_id)
     if(not _is_signable_kind(stored)):
         raise NotSignable()
     return _verify_bytes(_read_plaintext(stored))
 
-
 def verify_upload(user, file_bytes: bytes) -> Dict[str, Any]:
-    """``POST /signing/verify``: nothing is stored."""
     if(not isinstance(file_bytes, (bytes, bytearray)) or not file_bytes):
         raise ValidationError("File kosong")
     if(len(file_bytes) > max_file_bytes()):
@@ -377,10 +300,8 @@ def verify_upload(user, file_bytes: bytes) -> Dict[str, Any]:
         raise NotSignable()
     return _verify_bytes(bytes(file_bytes))
 
-
 def _verify_bytes(pdf_bytes: bytes) -> Dict[str, Any]:
-    """Shared verify path (K7). Reasons come from fixed codes only."""
-    extracted = extract_signature(pdf_bytes)      # PdfError -> 422
+    extracted = extract_signature(pdf_bytes)
     coverage = (
         extracted.covers_whole_file and extracted.signature_count == 1
     )
@@ -415,16 +336,12 @@ def _verify_bytes(pdf_bytes: bytes) -> Dict[str, Any]:
         reason=reason,
     )
 
-
 def _find_signer(key_sha256: str) -> Optional[SigningKey]:
-    """Signer row by the key fingerprint from ``certificate_info`` (never
-    trust the embedded certificate alone)."""
     if(not isinstance(key_sha256, str) or not key_sha256):
         return None
     return db.session.execute(
         select(SigningKey).where(SigningKey.key_sha256 == key_sha256)
     ).scalar_one_or_none()
-
 
 def _result(
     *,
@@ -435,7 +352,6 @@ def _result(
     signed_at: Optional[datetime],
     reason: str,
 ) -> Dict[str, Any]:
-    """Contract 4 verify body; ``valid = integrity and coverage``."""
     return {
         "valid": integrity and coverage,
         "checks": {

@@ -1,26 +1,3 @@
-"""PDF layer for signing (Contract 3, Member 3).
-
-Writes and reads the embedded PDF signature: signature field, signature
-dictionary (K3), fixed-width ``/ByteRange`` and the hex ``/Contents``
-placeholder. pypdf is used only to read and write the PDF structure (K4,
-K11); the ByteRange arithmetic, the coverage check and every decision about
-which bytes are covered are ours.
-
-Rules (K4): no ``cryptography``, ``openssl``, ``pdfsig``, pyHanko or endesive
-here. Every parsing failure becomes ``PdfError`` with a generic message.
-
-Byte layout written by ``prepare_for_signing`` (one indirect object)::
-
-    << /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached
-       /ByteRange [ 0 a b c          ]      <- fixed width, space padded
-       /Contents <3082....000000>           <- gap [a, b), 2*size hex chars
-       /M (D:YYYYMMDDHHmmSSZ) /Name (...) /Reason (...) >>
-
-``a`` is the offset of ``<``, ``b`` the offset just after ``>`` and
-``b + c`` the length of the file, so everything except the hex string is
-covered by the digest.
-"""
-
 import hashlib
 import io
 import logging
@@ -51,33 +28,16 @@ __all__ = [
     "prepare_for_signing",
 ]
 
-# Bytes reserved for the CMS in /Contents (hex: twice as many characters).
-# Member 2 measured 1683-1770 bytes for usernames of 3-32 characters.
 DEFAULT_SIGNATURE_SIZE = 8192
-
-# Each /ByteRange number is written with this fixed width so filling in the
-# real offsets never shifts the bytes after it. 10 digits cover files up to
-# 9.3 GB, far above the 50 MiB upload limit.
 BYTE_RANGE_WIDTH = 10
-
-# Smallest and largest placeholder we accept (bytes of CMS).
 MIN_SIGNATURE_SIZE = 256
 MAX_SIGNATURE_SIZE = 65536
-
-# How deep we follow /Kids in the AcroForm field tree.
 MAX_FIELD_DEPTH = 32
-
 GENERIC_ERROR = "PDF tidak dapat diproses"
-
 SIGNATURE_FIELD_NAME = "MedVaultSignature"
-
-# An invisible widget: Print (4) + Locked (128).
 WIDGET_FLAGS = 132
 
 ByteRange = Tuple[int, int, int, int]
-
-# pypdf warnings quote bytes of the parsed file; keep document content out
-# of the application log.
 logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 _PLACEHOLDER_NUMBER = int("9" * BYTE_RANGE_WIDTH)
@@ -86,39 +46,25 @@ _BYTE_RANGE_RE = re.compile(
 )
 _HEX_CONTENTS_RE = re.compile(rb"/Contents\s*<([0-9A-Fa-f]*)>")
 
-
 class PdfError(ValueError):
-    """Any PDF that cannot be prepared, embedded or read. Generic message."""
-
     def __init__(self, message: str = GENERIC_ERROR):
         super().__init__(message)
 
-
 @dataclass(frozen=True)
 class PreparedPdf:
-    """PDF with a zero-filled ``/Contents`` placeholder and a final ByteRange."""
-
     data: bytes
     byte_range: ByteRange
 
     def covered_digest(self) -> bytes:
-        """SHA-256 over ``data[0:a]`` and ``data[b:b+c]`` (32 raw bytes)."""
         return _covered_digest(self.data, self.byte_range)
-
 
 @dataclass(frozen=True)
 class ExtractedSignature:
-    """What ``extract_signature`` read from a signed PDF."""
-
-    cms_der: bytes            # cut to the DER length; the rest was all zeros
+    cms_der: bytes
     byte_range: ByteRange
-    covered_digest: bytes     # SHA-256 over the bytes the raw ByteRange claims
+    covered_digest: bytes
     covers_whole_file: bool
     signature_count: int
-
-
-# --- public API -------------------------------------------------------------
-
 
 def prepare_for_signing(
     pdf: bytes,
@@ -128,12 +74,6 @@ def prepare_for_signing(
     signing_time: datetime,
     signature_size: int = DEFAULT_SIGNATURE_SIZE,
 ) -> PreparedPdf:
-    """Add a signature field and dictionary, rewrite the file, fill ByteRange.
-
-    The PDF is checked BEFORE anything is rewritten: encrypted PDFs and PDFs
-    that already hold a signature field or a ``/ByteRange`` are refused
-    (K1, K10, K11).
-    """
     _require_bytes(pdf)
     pdf = bytes(pdf)
     if(not isinstance(name, str) or not isinstance(reason, str)):
@@ -147,7 +87,6 @@ def prepare_for_signing(
     ):
         raise PdfError()
 
-    # Cheap byte check first: a signed PDF is never rewritten (K11).
     if(b"/ByteRange" in pdf):
         raise PdfError()
 
@@ -159,7 +98,7 @@ def prepare_for_signing(
             raise PdfError()
 
         writer = PdfWriter(clone_from=reader)
-        # pypdf writes its own %PDF-1.3 header; keep the source's version.
+
         writer.pdf_header = reader.pdf_header
         sig_ref = writer._add_object(_signature_dictionary(
             name=name,
@@ -175,19 +114,11 @@ def prepare_for_signing(
     except(PdfError):
         raise
     except Exception:
-        # pypdf raises many types (PdfReadError, PdfStreamError, KeyError,
-        # RecursionError ...); none of their text leaves this module.
         raise PdfError() from None
 
     return _fill_byte_range(data, signature_size)
 
-
 def embed_signature(prepared: PreparedPdf, cms_der: bytes) -> bytes:
-    """Write ``cms_der`` as lowercase hex into the ``/Contents`` gap.
-
-    Only the hex digits between ``<`` and ``>`` change; every other byte,
-    including the ByteRange, stays exactly as prepared.
-    """
     if(not isinstance(prepared, PreparedPdf)):
         raise PdfError()
     if(not isinstance(cms_der, (bytes, bytearray)) or not cms_der):
@@ -203,7 +134,6 @@ def embed_signature(prepared: PreparedPdf, cms_der: bytes) -> bytes:
     gap_length = b - a - 2
     placeholder = data[a + 1:b - 1]
     if(placeholder.strip(b"0") != b""):
-        # Not an empty placeholder: already embedded or not ours.
         raise PdfError()
 
     hex_cms = bytes(cms_der).hex().encode("ascii")
@@ -215,13 +145,7 @@ def embed_signature(prepared: PreparedPdf, cms_der: bytes) -> bytes:
         raise PdfError()
     return signed
 
-
 def extract_signature(pdf: bytes) -> ExtractedSignature:
-    """Read the signature from a PDF without trusting pypdf for coverage.
-
-    pypdf only proves the file parses and counts the signature fields. The
-    ByteRange, the CMS and the covered bytes all come from the raw bytes.
-    """
     _require_bytes(pdf)
     pdf = bytes(pdf)
 
@@ -229,13 +153,10 @@ def extract_signature(pdf: bytes) -> ExtractedSignature:
     try:
         parsed_count = len(_signature_fields(reader, with_value_only=True))
     except Exception:
-        # pypdf cannot read a (tampered) signature dictionary: the raw
-        # /ByteRange scan below still counts it.
         parsed_count = 0
 
     raw_count = pdf.count(b"/ByteRange")
     if(raw_count == 0):
-        # No signature dictionary we can read from the bytes.
         raise PdfError()
 
     match = _BYTE_RANGE_RE.search(pdf)
@@ -257,10 +178,7 @@ def extract_signature(pdf: bytes) -> ExtractedSignature:
         signature_count=max(parsed_count, raw_count),
     )
 
-
 def has_signature(pdf: bytes) -> bool:
-    """True if the PDF carries a signature, readable or not (K10): a raw
-    ``/ByteRange [...]`` array, or a ``/FT /Sig`` field with a value."""
     if(not isinstance(pdf, (bytes, bytearray)) or not pdf):
         return False
     if(_BYTE_RANGE_RE.search(pdf) is not None):
@@ -271,31 +189,23 @@ def has_signature(pdf: bytes) -> bool:
     except Exception:
         return False
 
-
-# --- helpers --------------------------------------------------------------
-
-
 def _require_bytes(pdf) -> None:
     if(not isinstance(pdf, (bytes, bytearray)) or not pdf):
         raise PdfError()
 
-
 def _open(pdf: bytes) -> PdfReader:
-    """Parse with pypdf; any failure, and any encrypted PDF, is ``PdfError``."""
     if(not pdf.startswith(b"%PDF-")):
         raise PdfError()
     try:
         reader = PdfReader(io.BytesIO(pdf), strict=False)
         encrypted = reader.is_encrypted
         if(not encrypted):
-            # Touch the page tree now so a broken file fails here.
             len(reader.pages)
     except Exception:
         raise PdfError() from None
     if(encrypted):
         raise PdfError()
     return reader
-
 
 def _signature_dictionary(
     *, name: str, reason: str, signing_time: datetime, signature_size: int
@@ -308,17 +218,15 @@ def _signature_dictionary(
         NameObject("/Filter"): NameObject("/Adobe.PPKLite"),
         NameObject("/SubFilter"): NameObject("/adbe.pkcs7.detached"),
         NameObject("/ByteRange"): placeholder,
-        # pypdf writes a ByteStringObject as a hex string <...>.
+
         NameObject("/Contents"): ByteStringObject(b"\x00" * signature_size),
         NameObject("/M"): TextStringObject(_pdf_date(signing_time)),
-        # pypdf escapes ( ) \ and non-ASCII text when it writes strings.
+
         NameObject("/Name"): TextStringObject(name),
         NameObject("/Reason"): TextStringObject(reason),
     })
 
-
 def _add_signature_field(writer: PdfWriter, sig_ref: IndirectObject) -> None:
-    """Invisible widget on page 1 that is also the signature field."""
     page = writer.pages[0]
     page_ref = page.indirect_reference
 
@@ -362,12 +270,10 @@ def _add_signature_field(writer: PdfWriter, sig_ref: IndirectObject) -> None:
         if(not isinstance(fields, ArrayObject)):
             raise PdfError()
         fields.append(widget_ref)
-    # SignaturesExist (1) + AppendOnly (2).
+
     acroform[NameObject("/SigFlags")] = NumberObject(3)
 
-
 def _fill_byte_range(data: bytes, signature_size: int) -> PreparedPdf:
-    """Find the placeholders in the written bytes and fill in the ByteRange."""
     contents = b"<" + b"0" * (2 * signature_size) + b">"
     contents_matches = [
         m for m in _HEX_CONTENTS_RE.finditer(data)
@@ -387,7 +293,6 @@ def _fill_byte_range(data: bytes, signature_size: int) -> PreparedPdf:
     if(tuple(int(g) for g in found.groups()) != expected):
         raise PdfError()
 
-    # Replace only the array itself: "[ 0 9999999999 ... ]" keeps its width.
     array_start = data.index(b"[", found.start())
     array_end = found.end()
     width = array_end - array_start
@@ -404,15 +309,7 @@ def _fill_byte_range(data: bytes, signature_size: int) -> PreparedPdf:
         raise PdfError()
     return PreparedPdf(data=result, byte_range=byte_range)
 
-
 def _raw_contents(pdf: bytes, byte_range: ByteRange, range_at: int):
-    """The CMS from the raw ``/Contents <hex>`` that starts at ByteRange[1].
-
-    Returns ``(cms_der, offset_of_the_opening_bracket)``. A signature whose
-    ``/Contents`` is missing, not hex or not one DER element followed by
-    zeros gives ``(b"", offset or -1)``: the PDF is still a signed PDF, so
-    the caller reports ``valid=False`` (``bad_format``) instead of 422.
-    """
     candidates: List[Tuple[int, bytes]] = []
     for m in _HEX_CONTENTS_RE.finditer(pdf):
         candidates.append((m.start(1) - 1, m.group(1)))
@@ -433,19 +330,14 @@ def _raw_contents(pdf: bytes, byte_range: ByteRange, range_at: int):
         return b"", at
     return raw[:length], at
 
-
 def _covered_digest(data: bytes, byte_range: ByteRange) -> bytes:
-    """SHA-256 over exactly the two ranges the ByteRange claims."""
     start1, length1, start2, length2 = byte_range
     sha = hashlib.sha256()
     sha.update(data[start1:start1 + length1])
     sha.update(data[start2:start2 + length2])
     return sha.digest()
 
-
 def _covers_whole_file(data: bytes, byte_range: ByteRange) -> bool:
-    """Four non-negative ints, b0 == 0, a <= b, gap [a, b) is exactly
-    ``<hex>``, c >= 0 and b + c == len(data)."""
     if(len(byte_range) != 4):
         return False
     for value in byte_range:
@@ -466,10 +358,7 @@ def _covers_whole_file(data: bytes, byte_range: ByteRange) -> bool:
         return False
     return re.fullmatch(rb"[0-9A-Fa-f]+", inner) is not None
 
-
 def _der_total_length(data: bytes) -> int:
-    """Length of the first DER element (tag + length + value); indefinite,
-    long-form tags and truncated length headers are ``PdfError``."""
     if(len(data) < 2):
         raise PdfError()
     if(data[0] & 0x1F == 0x1F):
@@ -482,21 +371,13 @@ def _der_total_length(data: bytes) -> int:
         raise PdfError()
     return 2 + count + int.from_bytes(data[2:2 + count], "big")
 
-
 def _pdf_date(moment: datetime) -> str:
-    """``D:YYYYMMDDHHmmSSZ`` in UTC (naive means UTC)."""
     if(moment.tzinfo is None):
         moment = moment.replace(tzinfo=timezone.utc)
     moment = moment.astimezone(timezone.utc)
     return moment.strftime("D:%Y%m%d%H%M%SZ")
 
-
 def _signature_fields(reader: PdfReader, *, with_value_only: bool) -> set:
-    """Identity of every ``/FT /Sig`` field (AcroForm tree and page widgets).
-
-    With ``with_value_only`` only fields that carry a ``/V`` count, keyed by
-    the signature dictionary, so one dictionary reached twice counts once.
-    """
     found = set()
     seen = set()
 
