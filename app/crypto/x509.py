@@ -17,6 +17,7 @@ from app.crypto.der import(
     encode_null,
     encode_octet_string,
     encode_oid,
+    encode_printable_string,
     encode_sequence,
     encode_set_of,
     encode_time,
@@ -44,7 +45,12 @@ OID_CN, OID_O = "2.5.4.3", "2.5.4.10"
 OID_BASIC_CONSTRAINTS, OID_KEY_USAGE, OID_SKI = "2.5.29.19", "2.5.29.15", "2.5.29.14"
 MAX_CN_LENGTH = 64
 ORGANIZATION = "MedVault"
-VALIDITY_YEARS = 5
+OID_C, OID_ST, OID_L, OID_OU = "2.5.4.6", "2.5.4.8", "2.5.4.7", "2.5.4.11"
+COUNTRY = "ID"
+STATE = "Jawa Timur"
+LOCALITY = "Surabaya"
+ORGANIZATIONAL_UNIT = "MedVault Signature Maker"
+VALIDITY_YEARS = 2
 
 _BAD_CERTIFICATE = "Invalid ot unsupported certificate"
 
@@ -62,10 +68,20 @@ def validate_common_name(cn: str) -> str:
 def _rdn(oid: str, value: str) -> bytes:
     return encode_set_of(encode_sequence(encode_oid(oid), encode_utf8_string(value)))
 
+def _rdn_printable(oid: str, value: str) -> bytes:
+    return encode_set_of(encode_sequence(encode_oid(oid), encode_printable_string(value)))
+
 def encode_name(cn: str) -> bytes:
     cn = validate_common_name(cn)
 
-    return encode_sequence(_rdn(OID_O, ORGANIZATION),_rdn(OID_CN, cn))
+    return encode_sequence(
+        _rdn_printable(OID_C, COUNTRY),
+        _rdn(OID_ST, STATE),
+        _rdn(OID_L, LOCALITY),
+        _rdn(OID_O, ORGANIZATION),
+        _rdn(OID_OU, ORGANIZATIONAL_UNIT),
+        _rdn(OID_CN, cn),
+    )
 
 def _rsa_public_key(pub: RsaPublicNumbers) -> bytes:
     return encode_sequence(encode_integer(pub.n), encode_integer(pub.e))
